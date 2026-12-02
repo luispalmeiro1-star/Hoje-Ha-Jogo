@@ -1327,7 +1327,9 @@ export default function App() {
     if(destino==="out"){ns="out";na=null;}
     else if(!querJogar){ns="nao_vou";na=null;}
     else if(confirmed.length<maxPlayers){ns="in";na=Date.now();}
-    else if(!p.is_guest&&p.status!=="in"&&confirmed.some(c=>c.is_guest)){
+    else if(!p.is_guest&&p.status!=="in"&&confirmed.some(c=>c.is_guest)&&!guestRelease(gameInfo,guestReleaseMin).passou){
+      // Só antes da hora dos convidados: depois dela, o convidado que já está
+      // dentro fica com o lugar e o jogador vai para a lista de espera.
       // Jogo cheio e há convidados dentro: o jogador habitual tem prioridade.
       // Sai o convidado que entrou mais tarde (mantém a hora de entrada, por
       // isso na espera continua a respeitar a ordem dos convidados).

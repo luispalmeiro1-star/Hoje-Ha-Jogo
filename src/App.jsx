@@ -695,6 +695,22 @@ export default function App() {
   // que o estado, e usa-se este (não "players") sempre que se calcula a
   // lista a passar a reassignAllTeams.
   const playersRef = useRef([]);
+  // Links "wa.me/?text=..." (sem número) abriam a app WhatsApp que o telemóvel
+  // escolhe — por vezes o WhatsApp Business. Onde o telemóvel tem o menu de
+  // partilhar, usamo-lo: a pessoa escolhe o WhatsApp certo ou outra app.
+  useEffect(()=>{
+    if(typeof navigator==="undefined"||!navigator.share) return;
+    const onClick=e=>{
+      const a=e.target?.closest?.('a[href^="https://wa.me/?text="]');
+      if(!a) return;
+      e.preventDefault();
+      let texto="";
+      try{ texto=new URL(a.href).searchParams.get("text")||""; }catch{}
+      navigator.share({text:texto}).catch(err=>{ if(err?.name!=="AbortError") window.open(a.href,"_blank","noopener"); });
+    };
+    document.addEventListener("click",onClick);
+    return ()=>document.removeEventListener("click",onClick);
+  },[]);
   const togglePresenceRef = useRef(null);
   const togglePaidRef = useRef(null);
   const applyPlayers = (next) => {

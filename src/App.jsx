@@ -5380,11 +5380,12 @@ function manchetesApito(d){
 }
 function useApitoFinal(groupId){
   const [d,setD]=useState(null);
+  const [versao,setVersao]=useState(0);
   useEffect(()=>{
     if(!groupId||!APITO_GRUPOS.includes(Number(groupId))) return;
     let vivo=true;
     (async()=>{
-      const{data:h}=await supabase.from("game_history").select("date,winner_team,mvp_name,players_count").eq("group_id",groupId).gt("players_count",0).order("date",{ascending:false}).limit(1);
+      const{data:h}=await supabase.from("game_history").select("id,date,winner_team,mvp_name,players_count,resultado,description").eq("group_id",groupId).gt("players_count",0).order("date",{ascending:false}).limit(1);
       const jogo=h?.[0]; if(!jogo) return;
       const{data:att}=await supabase.from("game_attendance").select("player_id,player_name,team,game_date").eq("group_id",groupId).eq("game_date",jogo.date);
       const ids=[...new Set((att||[]).map(a=>a.player_id))];
@@ -5395,18 +5396,18 @@ function useApitoFinal(groupId){
       const sequencia=[...(pls||[])].sort((a,b)=>(b.current_streak||0)-(a.current_streak||0))[0];
       const{data:gi}=await supabase.from("game_info").select("date,time").eq("group_id",groupId).maybeSingle();
       if(!vivo) return;
-      setD({data:jogo.date,vencedor:jogo.winner_team,mvp:jogo.mvp_name,mvpEquipa:(att||[]).find(a=>a.player_name===jogo.mvp_name)?.team||null,jogadores:jogo.players_count,
+      setD({id:jogo.id,resultado:jogo.resultado||"",cronica:jogo.description||"",data:jogo.date,vencedor:jogo.winner_team,mvp:jogo.mvp_name,mvpEquipa:(att||[]).find(a=>a.player_name===jogo.mvp_name)?.team||null,jogadores:jogo.players_count,
         equipaA:(att||[]).filter(a=>a.team==="A").map(a=>a.player_name),equipaB:(att||[]).filter(a=>a.team==="B").map(a=>a.player_name),
         estreias,sequencia:sequencia&&(sequencia.current_streak||0)>=3?{nome:sequencia.name,n:sequencia.current_streak}:null,
         proximo:gi?.date?`${formatDisplayDate(gi.date)}${gi.time?`, ${gi.time}`:""}`:null});
     })().catch(()=>{});
     return ()=>{ vivo=false; };
-  },[groupId]);
-  return d;
+  },[groupId,versao]);
+  return [d,()=>setVersao(v=>v+1)];
 }
 const APITO_PAPEL="#f3ecdc", APITO_TINTA="#1a1712", APITO_VERMELHO="#b3261e";
 function desenharApito(d){
-  const W=1080,H=1350,c=document.createElement("canvas"); c.width=W;c.height=H;
+  const W=1080,H=2600,c=document.createElement("canvas"); c.width=W;c.height=H;
   const x=c.getContext("2d"); const {titulo,sub}=manchetesApito(d);
   x.fillStyle=APITO_PAPEL; x.fillRect(0,0,W,H);
   const linha=(y,w=3)=>{x.fillStyle=APITO_TINTA;x.fillRect(60,y,W-120,w);};
@@ -5417,22 +5418,33 @@ function desenharApito(d){
   x.fillStyle=APITO_VERMELHO; let y=400;
   quebrar(titulo,W-140,"400 118px 'Bebas Neue', Impact, sans-serif").forEach(l=>{x.fillText(l,W/2,y);y+=112;});
   x.fillStyle=APITO_TINTA; y+=4;
+  if(d.resultado){ x.font="400 84px 'Bebas Neue', Impact, sans-serif"; x.fillText(`EQUIPA A  ${d.resultado.replace("-"," – ")}  EQUIPA B`,W/2,y+40); y+=110; }
   quebrar(sub,W-180,"italic 40px Georgia, serif").forEach(l=>{x.fillText(l,W/2,y);y+=50;});
   y+=20; linha(y,2); y+=60;
-  x.textAlign="left"; const col=(tx,nomes,cx)=>{x.font="400 54px 'Bebas Neue', Impact, sans-serif";x.fillText(tx,cx,y);x.font="32px Georgia, serif";nomes.slice(0,8).forEach((n,i)=>x.fillText(n,cx,y+52+i*44));};
+  x.textAlign="left"; const col=(tx,nomes,cx)=>{x.font="400 54px 'Bebas Neue', Impact, sans-serif";x.fillText(tx,cx,y);x.font="32px Georgia, serif";nomes.slice(0,8).forEach((n,i)=>x.fillText(n,cx,y+50+i*38));};
   col(`EQUIPA A${d.vencedor==="A"?" ★":""}`,d.equipaA,80); col(`EQUIPA B${d.vencedor==="B"?" ★":""}`,d.equipaB,W/2+20);
-  y+=52+Math.max(d.equipaA.length,d.equipaB.length,1)*44+20; linha(y,2); y+=56;
+  y+=50+Math.max(d.equipaA.length,d.equipaB.length,1)*38+20; linha(y,2); y+=56;
   x.textAlign="center";
+  if(d.cronica){ x.textAlign="left"; quebrar(d.cronica,W-160,"30px Georgia, serif").forEach(l=>{x.fillText(l,80,y);y+=40;}); y+=14; linha(y-20,1); y+=30; x.textAlign="center"; }
   const notas=[]; if(d.sequencia) notas.push(`${d.sequencia.nome}: ${d.sequencia.n} jogos seguidos sem falhar`); if(d.estreias.length) notas.push(`Estreia: ${d.estreias.join(", ")}`);
   notas.forEach(n=>{quebrar(n,W-160,"34px Georgia, serif").forEach(l=>{x.fillText(l,W/2,y);y+=44;});y+=10;});
-  linha(H-120,6); x.font="400 44px 'Bebas Neue', Impact, sans-serif";
-  x.fillText(d.proximo?`PRÓXIMO JOGO: ${d.proximo.toUpperCase()}  ·  HOJEHAJOGO.PT`:"HOJEHAJOGO.PT",W/2,H-60);
-  return c;
+  const fim=Math.max(y+30,1230);
+  linha(fim,6); x.font="400 44px 'Bebas Neue', Impact, sans-serif";
+  x.fillText(d.proximo?`PRÓXIMO JOGO: ${d.proximo.toUpperCase()}  ·  HOJEHAJOGO.PT`:"HOJEHAJOGO.PT",W/2,fim+60);
+  const out=document.createElement("canvas"); out.width=W; out.height=fim+120;
+  out.getContext("2d").drawImage(c,0,0);
+  return out;
 }
-function ApitoFinal({groupId}){
-  const d=useApitoFinal(groupId);
+function ApitoFinal({groupId,isAdmin=false}){
+  const [d,recarregar]=useApitoFinal(groupId);
   const [aGerar,setAGerar]=useState(false);
+  const [editar,setEditar]=useState(false);
+  const [res,setRes]=useState(""); const [cron,setCron]=useState("");
   if(!d) return null;
+  const guardar=async()=>{
+    const{error}=await supabase.from("game_history").update({resultado:res.trim()||null,description:cron.trim()||null}).eq("id",d.id);
+    if(!error){ setEditar(false); recarregar(); }
+  };
   const {titulo,sub}=manchetesApito(d);
   const partilhar=async()=>{
     setAGerar(true);
@@ -5450,7 +5462,9 @@ function ApitoFinal({groupId}){
       <div style={{fontFamily:"'Bebas Neue',Impact,sans-serif",fontSize:44,lineHeight:1,textAlign:"center",letterSpacing:1}}>O APITO FINAL</div>
       <div style={{borderTop:`3px solid ${APITO_TINTA}`,borderBottom:`1px solid ${APITO_TINTA}`,margin:"6px 0 12px",padding:"4px 0",textAlign:"center",fontFamily:serif,fontStyle:"italic",fontSize:12}}>{formatDisplayDate(d.data)} · {d.jogadores} em campo</div>
       <div style={{fontFamily:"'Bebas Neue',Impact,sans-serif",fontSize:38,lineHeight:.95,textAlign:"center",color:APITO_VERMELHO,textWrap:"balance"}}>{titulo}</div>
+      {d.resultado&&<div style={{fontFamily:"'Bebas Neue',Impact,sans-serif",fontSize:30,textAlign:"center",marginTop:6}}>EQUIPA A {d.resultado.replace("-"," – ")} EQUIPA B</div>}
       <div style={{fontFamily:serif,fontStyle:"italic",fontSize:15,textAlign:"center",margin:"8px 0 12px"}}>{sub}</div>
+      {d.cronica&&<p style={{fontFamily:serif,fontSize:14,lineHeight:1.55,margin:"0 0 12px",textAlign:"justify",hyphens:"auto"}}>{d.cronica}</p>}
       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,borderTop:`1px solid ${APITO_TINTA}`,paddingTop:10}}>
         {[["A",d.equipaA],["B",d.equipaB]].map(([t,ns])=>(
           <div key={t}><div style={{fontFamily:"'Bebas Neue',Impact,sans-serif",fontSize:20}}>EQUIPA {t}{d.vencedor===t?" ★":""}</div>
@@ -5463,6 +5477,13 @@ function ApitoFinal({groupId}){
       </div>}
       {d.proximo&&<div style={{borderTop:`3px solid ${APITO_TINTA}`,marginTop:10,paddingTop:6,textAlign:"center",fontFamily:"'Bebas Neue',Impact,sans-serif",fontSize:18,letterSpacing:.5}}>PRÓXIMO JOGO: {d.proximo.toUpperCase()}</div>}
       <button onClick={partilhar} disabled={aGerar} style={{marginTop:12,width:"100%",padding:"11px",borderRadius:8,border:"none",background:APITO_TINTA,color:APITO_PAPEL,fontWeight:800,fontSize:14,cursor:"pointer"}}>{aGerar?"A preparar...":"📰 Partilhar a capa"}</button>
+      {isAdmin&&!editar&&<button onClick={()=>{setRes(d.resultado);setCron(d.cronica);setEditar(true);}} style={{marginTop:8,width:"100%",padding:"9px",borderRadius:8,border:`1px solid ${APITO_TINTA}`,background:"transparent",color:APITO_TINTA,fontWeight:700,fontSize:13,cursor:"pointer"}}>✏️ Escrever a crónica</button>}
+      {isAdmin&&editar&&<div style={{marginTop:10,display:"grid",gap:8}}>
+        <input value={res} onChange={e=>setRes(e.target.value)} placeholder="Resultado (ex: 6-0)" style={{padding:9,borderRadius:6,border:`1px solid ${APITO_TINTA}`,background:"#fff",color:APITO_TINTA,fontSize:14}}/>
+        <textarea value={cron} onChange={e=>setCron(e.target.value)} rows={5} placeholder="O que se passou no jogo..." style={{padding:9,borderRadius:6,border:`1px solid ${APITO_TINTA}`,background:"#fff",color:APITO_TINTA,fontSize:14,fontFamily:serif}}/>
+        <div style={{display:"flex",gap:8}}><button onClick={()=>setEditar(false)} style={{flex:1,padding:9,borderRadius:6,border:`1px solid ${APITO_TINTA}`,background:"transparent",color:APITO_TINTA,fontWeight:700}}>Cancelar</button>
+        <button onClick={guardar} style={{flex:1,padding:9,borderRadius:6,border:"none",background:APITO_TINTA,color:APITO_PAPEL,fontWeight:800}}>Guardar</button></div>
+      </div>}
     </div>
   );
 }
@@ -5478,7 +5499,7 @@ function NovidadesView({player, onBack, groupId}) {
         </div>
       </div>
       <div style={{padding:16}}>
-        <ApitoFinal groupId={groupId}/>
+        <ApitoFinal groupId={groupId} isAdmin={!!player.is_admin}/>
         {NOVIDADES.map(n=>(
           <div key={n.id} style={{background:"#141414",border:"1px solid #262626",borderRadius:14,padding:"14px 16px",marginBottom:10}}>
             <div style={{fontSize:10,color:"#aab3a3",marginBottom:4,fontWeight:700,letterSpacing:0.5}}>{n.date}</div>

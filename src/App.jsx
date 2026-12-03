@@ -2429,107 +2429,90 @@ function fitFontSize(ctx,text,maxWidth,startSize,family,minSize=28){
 // mesma informação que o resumo em texto sempre teve (resultado, MVP,
 // mealheiro, próximo jogo), só que com a cor e o nome reais da equipa
 // vencedora em vez de "Equipa A".
+function roundRect(x,l,t,w,h,r){ x.beginPath(); x.moveTo(l+r,t); x.arcTo(l+w,t,l+w,t+h,r); x.arcTo(l+w,t+h,l,t+h,r); x.arcTo(l,t+h,l,t,r); x.arcTo(l,t,l+w,t,r); x.closePath(); }
 async function buildGameCardImage({historyGame, gameInfo, effectiveDate, piggybank=0, teamConfig}){
   const W=1080,H=1350;
-  const canvas=document.createElement("canvas");
-  canvas.width=W; canvas.height=H;
-  const ctx=canvas.getContext("2d");
-  try { await document.fonts.load('400 100px "Bebas Neue"'); await document.fonts.ready; } catch(e){}
+  const c=document.createElement("canvas"); c.width=W; c.height=H;
+  const x=c.getContext("2d");
+  try { await document.fonts.load('400 100px "Bebas Neue"'); await document.fonts.load('700 30px "DM Sans"'); } catch(e){}
+  const BEBAS='"Bebas Neue", Impact, sans-serif', SANS='"DM Sans", system-ui, sans-serif';
+  const gold="#d4af37", white="#ffffff", gray="#98a290", green="#4ade80", line="#23271c";
 
-  const gray="#aab3a3", white="#ffffff", gold="#d4af37";
-  const maxTextWidth=W-160;
-  ctx.fillStyle="#0a0b08"; ctx.fillRect(0,0,W,H);
-  ctx.textAlign="center";
+  // Equipas do jogo: presenças + convidados, guarda-redes à cabeça.
+  let att=[];
+  try{ const{data}=await supabase.from("game_attendance").select("player_name,team,gr").eq("group_id",historyGame.group_id).eq("game_date",historyGame.date); att=data||[]; }catch(e){}
+  const conv=(Array.isArray(historyGame.convidados)?historyGame.convidados:[]).map(cv=>({player_name:cv.nome,team:cv.equipa,conv:true}));
+  const todos=[...att,...conv];
+  const equipa=t=>todos.filter(p=>p.team===t).sort((a,b)=>(b.gr?1:0)-(a.gr?1:0)||String(a.player_name).localeCompare(String(b.player_name)));
+  const A=equipa("A"), B=equipa("B");
 
-  ctx.fillStyle=gold;
-  const titleSize=fitFontSize(ctx,gameInfo?.app_name||"Hoje Há Jogo",maxTextWidth,54,"Bebas Neue",36);
-  ctx.font=`400 ${titleSize}px "Bebas Neue", Impact, sans-serif`;
-  ctx.fillText(gameInfo?.app_name||"Hoje Há Jogo",W/2,110);
-  ctx.fillStyle=gray;
-  ctx.font='600 28px system-ui, -apple-system, sans-serif';
-  ctx.fillText(formatDisplayDate(effectiveDate),W/2,156);
-  ctx.strokeStyle="#262626"; ctx.lineWidth=2;
-  ctx.beginPath(); ctx.moveTo(100,200); ctx.lineTo(W-100,200); ctx.stroke();
+  // fundo: relvado escuro com riscas e brilho dourado em baixo
+  x.fillStyle="#0a0c08"; x.fillRect(0,0,W,H);
+  for(let i=0;i<10;i++){ x.fillStyle=i%2?"rgba(255,255,255,.012)":"rgba(0,0,0,0)"; x.fillRect(0,i*H/10,W,H/10); }
+  const g=x.createRadialGradient(W/2,H+120,50,W/2,H+120,760); g.addColorStop(0,"rgba(212,175,55,.20)"); g.addColorStop(1,"rgba(212,175,55,0)");
+  x.fillStyle=g; x.fillRect(0,0,W,H);
 
-  // Próximo jogo (se houver um agendado depois deste) fica reservado em
-  // baixo, acima do rodapé — o resto do conteúdo centra-se no espaço que
-  // sobra, tal como o resumo em texto só mostrava esta secção quando fazia
-  // sentido.
-  const hasNextGame=!!(gameInfo?.date&&gameInfo.date>effectiveDate);
-  const footerReserveTop=H-100;
-  const nextGameH=170;
-  const nextGameTop=hasNextGame?footerReserveTop-nextGameH:null;
+  x.textAlign="center";
+  // cabeçalho
+  x.fillStyle=gold; x.font=`400 30px ${BEBAS}`; x.fillText("RESULTADO FINAL",W/2,86);
+  const nome=(gameInfo?.app_name||"Hoje Há Jogo").toUpperCase();
+  const ts=fitFontSize(x,nome,W-160,70,"Bebas Neue",40); x.fillStyle=white; x.font=`400 ${ts}px ${BEBAS}`; x.fillText(nome,W/2,156);
+  x.fillStyle=gray; x.font=`600 26px ${SANS}`; x.fillText(formatDisplayDate(effectiveDate),W/2,198);
 
-  // O conteúdo nem sempre tem vencedor e MVP (um jogo pode fechar sem
-  // nenhum dos dois) — em vez de deixar o resto do cartão vazio, cada bloco
-  // tem uma altura fixa e o conjunto fica centrado no espaço disponível.
-  const blocks=[];
-  if(historyGame.winner_team) blocks.push({type:"winner",h:170});
-  if(historyGame.mvp_name) blocks.push({type:"mvp",h:150});
-  blocks.push({type:"players",h:55});
-  blocks.push({type:"piggybank",h:55});
-  const middleTop=220;
-  const middleBottom=(hasNextGame?nextGameTop:footerReserveTop)-20;
-  const totalH=blocks.reduce((s,b)=>s+b.h,0);
-  let y=middleTop+(middleBottom-middleTop-totalH)/2;
+  // marcador
+  const top=240, bh=230;
+  x.fillStyle="#12150e"; roundRect(x,70,top,W-140,bh,28); x.fill(); x.strokeStyle=line; x.lineWidth=2; x.stroke();
+  const [ga,gb]=String(historyGame.resultado||"").split("-").map(s=>s.trim());
+  const temRes=ga&&gb;
+  const lado=(t,cx,align)=>{
+    const ganhou=historyGame.winner_team===t, perdeu=historyGame.winner_team&&!ganhou;
+    x.textAlign=align;
+    x.fillStyle=ganhou?gold:gray; x.font=`700 22px ${SANS}`; x.fillText(ganhou?"VENCEDOR":" ",cx,top+88);
+    x.fillStyle=perdeu?"#7d8573":white; x.font=`400 64px ${BEBAS}`; x.fillText(teamLabel(teamConfig,t).toUpperCase(),cx,top+150);
+  };
+  lado("A",120,"left"); lado("B",W-120,"right");
+  x.textAlign="center";
+  if(temRes){ x.fillStyle=white; x.font=`400 130px ${BEBAS}`; x.fillText(`${ga}`,W/2-62,top+160); x.fillText(`${gb}`,W/2+62,top+160); x.fillStyle="#4a5040"; x.font=`400 90px ${BEBAS}`; x.fillText("–",W/2,top+150); }
+  else { x.fillStyle="#4a5040"; x.font=`400 70px ${BEBAS}`; x.fillText("VS",W/2,top+145); }
 
-  for(const block of blocks){
-    if(block.type==="winner"){
-      const idx="ABC".indexOf(historyGame.winner_team);
-      const style=teamStyle(teamConfig,historyGame.winner_team,idx);
-      const label=`🏆 ${style.label.toUpperCase()}`;
-      ctx.fillStyle=gray;
-      ctx.font='700 26px system-ui, sans-serif';
-      ctx.fillText("VENCEDOR",W/2,y+30);
-      ctx.fillStyle=style.hex;
-      const size=fitFontSize(ctx,label,maxTextWidth,96,"Bebas Neue");
-      ctx.font=`400 ${size}px "Bebas Neue", Impact, sans-serif`;
-      ctx.fillText(label,W/2,y+120);
-    } else if(block.type==="mvp"){
-      ctx.fillStyle=gray;
-      ctx.font='700 26px system-ui, sans-serif';
-      ctx.fillText("MVP DO JOGO",W/2,y+30);
-      ctx.fillStyle=white;
-      const label=`⭐ ${historyGame.mvp_name}`;
-      const size=fitFontSize(ctx,label,maxTextWidth,76,"Bebas Neue");
-      ctx.font=`400 ${size}px "Bebas Neue", Impact, sans-serif`;
-      ctx.fillText(label,W/2,y+108);
-    } else if(block.type==="players"){
-      ctx.fillStyle=gray;
-      ctx.font='600 32px system-ui, -apple-system, sans-serif';
-      ctx.fillText(`👥 ${historyGame.players_count} ${historyGame.players_count===1?"jogou":"jogaram"}`,W/2,y+36);
-    } else {
-      ctx.fillStyle=piggybank>=0?"#4ade80":"#f87171";
-      ctx.font='700 32px system-ui, -apple-system, sans-serif';
-      ctx.fillText(`💰 Mealheiro: ${piggybank>0?"+":""}${piggybank}€`,W/2,y+36);
-    }
-    y+=block.h;
+  // MVP
+  let y=top+bh+46;
+  if(historyGame.mvp_name){
+    const r=44, cx=W/2-180;
+    const mg=x.createLinearGradient(cx-r,y,cx+r,y+2*r); mg.addColorStop(0,"#f3d27a"); mg.addColorStop(1,"#b8901f");
+    x.fillStyle=mg; x.beginPath(); x.arc(cx,y+r,r,0,Math.PI*2); x.fill();
+    x.fillStyle="#1a1408"; x.font=`800 44px ${SANS}`; x.fillText(historyGame.mvp_name[0].toUpperCase(),cx,y+r+16);
+    x.textAlign="left"; x.fillStyle=gold; x.font=`700 22px ${SANS}`; x.fillText("⭐ MVP DO JOGO",cx+r+24,y+34);
+    x.fillStyle=white; const ms=fitFontSize(x,historyGame.mvp_name.toUpperCase(),W/2,58,"Bebas Neue",36); x.font=`400 ${ms}px ${BEBAS}`; x.fillText(historyGame.mvp_name.toUpperCase(),cx+r+24,y+84);
+    x.textAlign="center";
+  } else { x.fillStyle=gray; x.font=`600 26px ${SANS}`; x.fillText("⭐ Votação do MVP a decorrer",W/2,y+56); }
+  y+=130;
+
+  // equipas
+  if(A.length||B.length){
+    x.strokeStyle=line; x.beginPath(); x.moveTo(90,y); x.lineTo(W-90,y); x.stroke(); y+=52;
+    const col=(ls,t,cx)=>{
+      x.textAlign="left";
+      x.fillStyle=historyGame.winner_team===t?gold:gray; x.font=`700 22px ${SANS}`; x.fillText(`${teamLabel(teamConfig,t).toUpperCase()}${historyGame.winner_team===t?"  🏆":""}`,cx,y);
+      ls.slice(0,8).forEach((p,i)=>{ x.fillStyle=white; x.font=`500 30px ${SANS}`; x.fillText(`${p.gr?"🧤 ":""}${p.player_name}${p.player_name===historyGame.mvp_name?" ⭐":""}${p.conv?" (c)":""}`,cx,y+50+i*44); });
+    };
+    col(A,"A",110); col(B,"B",W/2+30);
+    x.strokeStyle=line; x.beginPath(); x.moveTo(W/2,y-20); x.lineTo(W/2,y+20+Math.max(A.length,B.length,1)*44); x.stroke();
+    x.textAlign="center";
   }
 
-  if(hasNextGame){
-    ctx.strokeStyle="#262626"; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.moveTo(100,nextGameTop-20); ctx.lineTo(W-100,nextGameTop-20); ctx.stroke();
-    ctx.fillStyle=gray;
-    ctx.font='700 24px system-ui, sans-serif';
-    ctx.fillText("PRÓXIMO JOGO",W/2,nextGameTop+32);
-    ctx.fillStyle=white;
-    const quando=`${formatDisplayDate(gameInfo.date)}${gameInfo.time?` às ${gameInfo.time}`:""}`;
-    const quandoSize=fitFontSize(ctx,quando,maxTextWidth,32,"Bebas Neue",22);
-    ctx.font=`400 ${quandoSize}px "Bebas Neue", Impact, sans-serif`;
-    ctx.fillText(quando,W/2,nextGameTop+74);
-    if(gameInfo.location){
-      ctx.fillStyle=gray;
-      const locSize=fitFontSize(ctx,gameInfo.location,maxTextWidth,24,"Bebas Neue",18);
-      ctx.font=`400 ${locSize}px "Bebas Neue", Impact, sans-serif`;
-      ctx.fillText(gameInfo.location,W/2,nextGameTop+110);
-    }
-  }
+  // rodapé: próximo jogo + mealheiro
+  const fy=H-190;
+  x.fillStyle="#12150e"; roundRect(x,70,fy,W-140,110,22); x.fill(); x.strokeStyle=line; x.stroke();
+  const hasNext=!!(gameInfo?.date&&gameInfo.date>effectiveDate);
+  x.textAlign="left"; x.fillStyle=gray; x.font=`700 20px ${SANS}`; x.fillText(hasNext?"PRÓXIMO JOGO":"JOGADORES",110,fy+42);
+  x.fillStyle=white; x.font=`400 40px ${BEBAS}`;
+  x.fillText(hasNext?`${formatDisplayDate(gameInfo.date).toUpperCase()}${gameInfo.time?` · ${gameInfo.time}`:""}`:`${historyGame.players_count} EM CAMPO`,110,fy+86);
+  x.textAlign="right"; x.fillStyle=gray; x.font=`700 20px ${SANS}`; x.fillText("MEALHEIRO",W-110,fy+42);
+  x.fillStyle=piggybank>=0?green:"#f87171"; x.font=`400 40px ${BEBAS}`; x.fillText(`${piggybank>0?"+":""}${piggybank}€`,W-110,fy+86);
+  x.textAlign="center"; x.fillStyle=gray; x.font=`600 24px ${SANS}`; x.fillText("⚽ hojehajogo.pt",W/2,H-36);
 
-  ctx.fillStyle=gray;
-  ctx.font='600 28px system-ui, -apple-system, sans-serif';
-  ctx.fillText("⚽ hojehajogo.pt",W/2,H-50);
-
-  return new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+  return new Promise(resolve=>c.toBlob(resolve,"image/png"));
 }
 function PartilharResumoButton({historyGame, gameInfo, effectiveDate, piggybank=0, isAdmin=false, teamConfig={}}) {
   const [estado,setEstado]=useState("idle"); // idle | a-gerar | pre-visualizar | partilhado | descarregado

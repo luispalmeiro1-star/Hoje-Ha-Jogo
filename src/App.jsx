@@ -6758,43 +6758,58 @@ function HistoricoCard({h, groupId, sportType="futsal", showToast, reloadAll, ga
     if(jogadores.length>0){ setOpen(v=>!v); return; }
     setLoadingJogadores(true);
     const{data}=await supabase.from("game_attendance").select("player_name,team").eq("game_date",h.date).eq("group_id",groupId).order("player_name");
-    const conv=(Array.isArray(h.convidados)?h.convidados:[]).map(c=>({player_name:`${c.nome} (convidado)`,team:c.equipa||null}));
+    const conv=(Array.isArray(h.convidados)?h.convidados:[]).map(c=>({player_name:c.nome,convidado:true,team:c.equipa||null}));
     setJogadores([...(data||[]),...conv]);
     setLoadingJogadores(false);
     setOpen(true);
   };
 
+  const d=new Date(h.date);
+  const dia=d.toLocaleDateString("pt-PT",{weekday:"long"});
+  const data=d.toLocaleDateString("pt-PT",{day:"numeric",month:"short"}).replace(".","");
+  const nConv=Array.isArray(h.convidados)?h.convidados.length:0;
+  const [ga,gb]=(h.resultado||"").split("-").map(x=>x?.trim());
+  const temResultado=ga!==undefined&&gb!==undefined&&ga!==""&&gb!=="";
+  const lado=(t)=>{
+    const ganhou=h.winner_team===t, perdeu=h.winner_team&&h.winner_team!==t;
+    return <div style={{flex:1,textAlign:t==="A"?"left":"right",opacity:perdeu?.55:1}}>
+      <div style={{fontSize:10,fontWeight:800,letterSpacing:1.2,color:ganhou?"#d4af37":"#98a290"}}>{ganhou?"VENCEDOR":" "}</div>
+      <div style={{fontFamily:"'Bebas Neue',cursive",fontSize:22,letterSpacing:.5,color:"white",lineHeight:1.1}}>{teamLabel(teamConfig,t)}</div>
+    </div>;
+  };
+  const coluna=(t)=>{
+    const ls=jogadores.filter(j=>(j.team||null)===t); if(!ls.length) return null;
+    return <div style={{flex:1,minWidth:0}}>
+      <div style={{fontSize:10,fontWeight:800,letterSpacing:1.2,color:h.winner_team===t?"#d4af37":"#98a290",marginBottom:6}}>{t?teamLabel(teamConfig,t).toUpperCase():"SEM EQUIPA"}{h.winner_team===t?" · 🏆":""}</div>
+      {ls.map((j,i)=><div key={i} style={{fontSize:13,color:"#e9eadf",padding:"5px 0",borderBottom:"1px solid #1f2319",display:"flex",alignItems:"center",gap:6,overflow:"hidden"}}>
+        <span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{j.player_name}</span>
+        {j.player_name===h.mvp_name&&<span style={{fontSize:11}}>⭐</span>}
+        {j.convidado&&<span style={{fontSize:9,fontWeight:800,color:"#98a290",border:"1px solid #2e3324",borderRadius:6,padding:"1px 5px",flexShrink:0}}>CONV.</span>}
+      </div>)}
+    </div>;
+  };
+
   return (
-    <div style={{background:"#141414",border:"1px solid #262626",borderRadius:14,marginBottom:8,overflow:"hidden"}}>
-      {/* Header */}
-      <div style={{padding:"14px 16px"}}>
+    <div style={{background:"linear-gradient(180deg,#171a13 0%,#121410 100%)",border:"1px solid #262a1f",borderRadius:16,marginBottom:10,overflow:"hidden"}}>
+      <div style={{padding:"12px 16px 14px"}}>
+        {/* Data e tesoureiro */}
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
-          <div style={{fontFamily:"'Bebas Neue',cursive",fontSize:20,color:"white",letterSpacing:1}}>
-            {new Date(h.date).toLocaleDateString("pt-PT",{weekday:"long",day:"numeric",month:"long"})}
-          </div>
-          {h.winner_team&&<span style={{background:"rgba(37,99,235,0.2)",color:"#93c5fd",fontSize:12,fontWeight:700,padding:"3px 10px",borderRadius:20}}>🏆 {teamLabel(teamConfig,h.winner_team)}</span>}
-          {h.treasurer_name&&<span style={{background:"rgba(212,175,55,0.15)",color:"#d4af37",fontSize:11,fontWeight:700,padding:"3px 10px",borderRadius:20}}>💰 {h.treasurer_name}</span>}
+          <div style={{fontSize:11,fontWeight:800,letterSpacing:1.2,color:"#98a290",textTransform:"uppercase"}}>{dia} · {data}</div>
+          {h.treasurer_name&&<span style={{color:"#d4af37",fontSize:11,fontWeight:700}}>💰 {h.treasurer_name}</span>}
         </div>
-        {h.mvp_name&&<div style={{background:"linear-gradient(135deg,rgba(212,175,55,0.2),rgba(212,175,55,0.05))",border:"1px solid rgba(212,175,55,0.3)",borderRadius:10,padding:"8px 12px",marginBottom:8,display:"flex",alignItems:"center",gap:8}}>
-          <span style={{fontSize:18}}>⭐</span>
-          <div>
-            <div style={{fontSize:10,color:"#d4af37",fontWeight:700,letterSpacing:1}}>MVP DO JOGO</div>
-            <div style={{fontSize:14,fontWeight:800,color:"white"}}>{h.mvp_name}</div>
+
+        {/* Marcador */}
+        {h.winner_team||temResultado?(
+          <div style={{display:"flex",alignItems:"center",gap:10,background:"#0d0f0a",border:"1px solid #22261b",borderRadius:12,padding:"10px 14px"}}>
+            {lado("A")}
+            <div style={{fontFamily:"'Bebas Neue',cursive",fontSize:temResultado?34:20,color:"white",letterSpacing:1,fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>
+              {temResultado?<>{ga}<span style={{color:"#4a5040",margin:"0 6px"}}>–</span>{gb}</>:<span style={{color:"#4a5040"}}>VS</span>}
+            </div>
+            {lado("B")}
           </div>
-        </div>}
-        <div style={{display:"flex",gap:20,marginBottom:h.winner_team?0:10}}>
-          <div>
-            <div style={{fontSize:10,color:"#98a290",marginBottom:2}}>JOGADORES</div>
-            <div style={{fontSize:18,fontWeight:800,color:"#4ade80"}}>{h.players_count}</div>
-          </div>
-        </div>
-        {h.winner_team&&isAdmin&&(
-          <button onClick={async()=>{ if(!(await askConfirm(`Retirar ${teamLabel(teamConfig,h.winner_team)} como vencedora deste jogo?`,{confirmLabel:"Retirar"}))) return; const{error}=await supabase.from("game_history").update({winner_team:null}).eq("id",h.id); if(error){ showToast("Não foi possível corrigir","err"); return; } reloadAll(); }} style={{background:"none",border:"none",padding:"6px 0",marginBottom:6,fontSize:11,color:"#98a290",textDecoration:"underline",cursor:"pointer"}}>↩ Corrigir vencedor</button>
-        )}
-        {/* Definir vencedor se não está definido */}
-        {!h.winner_team&&h.players_count>=sportConfig(sportType).teamSize*2&&(
-          <div style={{display:"flex",gap:6,alignItems:"center",marginBottom:8}}>
-            <span style={{fontSize:11,color:"#aab3a3"}}>Vencedor:</span>
+        ):h.players_count>=sportConfig(sportType).teamSize*2?(
+          isAdmin?<div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}>
+            <span style={{fontSize:12,color:"#aab3a3"}}>Quem ganhou?</span>
             {["A","B","C"].slice(0,numTeamsFor(h.players_count,sportType)).map(t=>(
               <button key={t} onClick={async()=>{
                 await supabase.from("game_history").update({winner_team:t}).eq("id",h.id);
@@ -6804,28 +6819,41 @@ function HistoricoCard({h, groupId, sportType="futsal", showToast, reloadAll, ga
                 {teamLabel(teamConfig,t)}
               </button>
             ))}
+          </div>:<div style={{fontSize:12,color:"#98a290"}}>Vencedor por registar</div>
+        ):null}
+
+        {/* MVP e números */}
+        <div style={{display:"flex",alignItems:"center",gap:10,marginTop:12}}>
+          {h.mvp_name?<div style={{flex:1,display:"flex",alignItems:"center",gap:10,minWidth:0}}>
+            <div style={{width:34,height:34,borderRadius:"50%",background:"linear-gradient(135deg,#f3d27a,#b8901f)",color:"#1a1408",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:900,fontSize:15,flexShrink:0,boxShadow:"0 0 0 2px rgba(212,175,55,.25)"}}>{h.mvp_name[0]}</div>
+            <div style={{minWidth:0}}>
+              <div style={{fontSize:10,fontWeight:800,letterSpacing:1.2,color:"#d4af37"}}>⭐ MVP</div>
+              <div style={{fontSize:14,fontWeight:800,color:"white",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{h.mvp_name}</div>
+            </div>
+          </div>:<div style={{flex:1,fontSize:12,color:"#98a290"}}>{h.mvp_finalized?"Sem MVP":"Votação do MVP a decorrer"}</div>}
+          <div style={{textAlign:"right"}}>
+            <div style={{fontFamily:"'Bebas Neue',cursive",fontSize:24,color:"#4ade80",lineHeight:1}}>{h.players_count}</div>
+            <div style={{fontSize:10,color:"#98a290",fontWeight:700}}>{nConv?`JOGADORES · ${nConv} CONV.`:"JOGADORES"}</div>
           </div>
+        </div>
+
+        {h.winner_team&&isAdmin&&(
+          <button onClick={async()=>{ if(!(await askConfirm(`Retirar ${teamLabel(teamConfig,h.winner_team)} como vencedora deste jogo?`,{confirmLabel:"Retirar"}))) return; const{error}=await supabase.from("game_history").update({winner_team:null}).eq("id",h.id); if(error){ showToast("Não foi possível corrigir","err"); return; } reloadAll(); }} style={{background:"none",border:"none",padding:"8px 0 0",fontSize:11,color:"#98a290",textDecoration:"underline",cursor:"pointer"}}>↩ Corrigir vencedor</button>
         )}
-        {/* Botão ver jogadores */}
-        {h.players_count>0&&<button onClick={loadJogadores} style={{width:"100%",background:"rgba(255,255,255,0.03)",border:"1px solid #262626",borderRadius:8,padding:"7px",cursor:"pointer",fontSize:11,color:"#98a290",fontWeight:600,display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
-          {loadingJogadores?"A carregar...":open?"▲ Ocultar jogadores":`▼ Ver ${h.players_count} jogadores`}
+
+        {h.players_count>0&&<button onClick={loadJogadores} style={{width:"100%",marginTop:12,background:"rgba(255,255,255,0.03)",border:"1px solid #262a1f",borderRadius:10,padding:"9px",cursor:"pointer",fontSize:12,color:"#cfd3c4",fontWeight:700}}>
+          {loadingJogadores?"A carregar...":open?"Ocultar equipas":"Ver equipas"}
         </button>}
-        {h.players_count>0&&<PartilharResumoButton historyGame={h} gameInfo={gameInfo} effectiveDate={h.date} piggybank={piggybank} isAdmin={isAdmin} teamConfig={teamConfig}/>}
       </div>
-      {/* Lista de jogadores */}
+
       {open&&jogadores.length>0&&(
-        <div style={{borderTop:"1px solid #262626",padding:"10px 16px",display:"flex",flexWrap:"wrap",gap:6}}>
-          {(()=>{
-            const chip=(j,i)=><span key={i} style={{background:"#1a2e1a",border:"1px solid #262626",borderRadius:20,padding:"4px 10px",fontSize:12,color:"#4ade80",fontWeight:600}}>{j.player_name}</span>;
-            const temEquipas=jogadores.some(j=>j.team==="A"||j.team==="B");
-            if(!temEquipas) return jogadores.map(chip);
-            return [["A","Equipa A"],["B","Equipa B"],[null,"Sem equipa"]].map(([t,label])=>{
-              const ls=jogadores.filter(j=>(j.team||null)===t); if(!ls.length) return null;
-              return <div key={label} style={{width:"100%"}}><div style={{fontSize:11,color:"#aab3a3",fontWeight:800,letterSpacing:1,margin:"4px 0"}}>{label.toUpperCase()}{h.winner_team===t?" 🏆":""}</div><div style={{display:"flex",flexWrap:"wrap",gap:6}}>{ls.map(chip)}</div></div>;
-            });
-          })()}
+        <div style={{borderTop:"1px solid #22261b",padding:"12px 16px",background:"#0f110c"}}>
+          {jogadores.some(j=>j.team==="A"||j.team==="B")
+            ?<><div style={{display:"flex",gap:16}}>{coluna("A")}{coluna("B")}</div>{jogadores.some(j=>!j.team)&&<div style={{marginTop:12}}>{coluna(null)}</div>}</>
+            :<div style={{display:"flex",flexWrap:"wrap",gap:6}}>{jogadores.map((j,i)=><span key={i} style={{background:"#1a2e1a",border:"1px solid #262626",borderRadius:20,padding:"4px 10px",fontSize:12,color:"#4ade80",fontWeight:600}}>{j.player_name}{j.convidado?" (conv.)":""}</span>)}</div>}
         </div>
       )}
+      {h.players_count>0&&<div style={{padding:"0 16px 14px"}}><PartilharResumoButton historyGame={h} gameInfo={gameInfo} effectiveDate={h.date} piggybank={piggybank} isAdmin={isAdmin} teamConfig={teamConfig}/></div>}
     </div>
   );
 }

@@ -5385,7 +5385,7 @@ function useApitoFinal(groupId){
     if(!groupId||!APITO_GRUPOS.includes(Number(groupId))) return;
     let vivo=true;
     (async()=>{
-      const{data:h}=await supabase.from("game_history").select("id,date,winner_team,mvp_name,players_count,resultado,description,manchete,notas_cronica").eq("group_id",groupId).gt("players_count",0).order("date",{ascending:false}).limit(1);
+      const{data:h}=await supabase.from("game_history").select("id,date,winner_team,mvp_name,players_count,resultado,description,manchete,notas_cronica,mvp_finalized,closed_at").eq("group_id",groupId).gt("players_count",0).order("date",{ascending:false}).limit(1);
       const jogo=h?.[0]; if(!jogo) return;
       const{data:att}=await supabase.from("game_attendance").select("player_id,player_name,team,game_date").eq("group_id",groupId).eq("game_date",jogo.date);
       const ids=[...new Set((att||[]).map(a=>a.player_id))];
@@ -5396,7 +5396,7 @@ function useApitoFinal(groupId){
       const sequencia=[...(pls||[])].sort((a,b)=>(b.current_streak||0)-(a.current_streak||0))[0];
       const{data:gi}=await supabase.from("game_info").select("date,time").eq("group_id",groupId).maybeSingle();
       if(!vivo) return;
-      setD({manchete:jogo.manchete||"",notas:jogo.notas_cronica||"",id:jogo.id,resultado:jogo.resultado||"",cronica:jogo.description||"",data:jogo.date,vencedor:jogo.winner_team,mvp:jogo.mvp_name,mvpEquipa:(att||[]).find(a=>a.player_name===jogo.mvp_name)?.team||null,jogadores:jogo.players_count,
+      setD({pronto:!!jogo.mvp_finalized,sai:jogo.closed_at?new Date(new Date(jogo.closed_at).getTime()+12*3600e3+20*60e3):null,manchete:jogo.manchete||"",notas:jogo.notas_cronica||"",id:jogo.id,resultado:jogo.resultado||"",cronica:jogo.description||"",data:jogo.date,vencedor:jogo.winner_team,mvp:jogo.mvp_name,mvpEquipa:(att||[]).find(a=>a.player_name===jogo.mvp_name)?.team||null,jogadores:jogo.players_count,
         equipaA:(att||[]).filter(a=>a.team==="A").map(a=>a.player_name),equipaB:(att||[]).filter(a=>a.team==="B").map(a=>a.player_name),
         estreias,sequencia:sequencia&&(sequencia.current_streak||0)>=3?{nome:sequencia.name,n:sequencia.current_streak}:null,
         proximo:gi?.date?`${formatDisplayDate(gi.date)}${gi.time?`, ${gi.time}`:""}`:null});
@@ -5463,6 +5463,14 @@ function ApitoFinal({groupId,isAdmin=false}){
   const [res,setRes]=useState(""); const [notas,setNotas]=useState("");
   const [aEscrever,setAEscrever]=useState(false); const [erro,setErro]=useState("");
   if(!d) return null;
+  // Só sai depois de fechar a votação do MVP (12h depois de fechar o jogo).
+  // O admin vê-o antes, para preparar a crónica.
+  if(!d.pronto&&!isAdmin) return (
+    <div style={{background:APITO_PAPEL,color:APITO_TINTA,padding:"22px 16px",textAlign:"center",fontFamily:AP_BODY,marginBottom:14}}>
+      <div style={{fontFamily:AP_MAST,fontSize:36}}>O Apito Final</div>
+      <div style={{fontStyle:"italic",fontSize:14,marginTop:8}}>A edição desta semana está na tipografia.<br/>Sai {d.sai?`às ${d.sai.toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"})} de ${d.sai.toLocaleDateString("pt-PT",{weekday:"long"})}`:"em breve"}, quando fechar a votação do MVP.</div>
+    </div>
+  );
   const {titulo,sub}=manchetesApito(d);
   const escrever=async()=>{
     if(!notas.trim()){ setErro("Escreve umas notas sobre o jogo."); return; }
@@ -5485,6 +5493,7 @@ function ApitoFinal({groupId,isAdmin=false}){
   const T=APITO_TINTA, regra=`1px solid ${T}`, dupla={borderTop:`3px solid ${T}`,borderBottom:regra,height:3};
   const btn={width:"100%",padding:"10px",borderRadius:2,fontFamily:AP_BODY,fontWeight:700,fontSize:14,cursor:"pointer"};
   return (
+    <>{!d.pronto&&<div style={{fontSize:12,color:"#d4af37",marginBottom:6}}>👀 Só tu vês esta pré-visualização. O jornal sai para todos quando fechar a votação do MVP.</div>}
     <div style={{background:`radial-gradient(ellipse at 50% 35%, #f6edd4 0%, ${APITO_PAPEL} 55%, #d9c79c 100%)`,color:T,padding:"12px 14px 14px",marginBottom:14,boxShadow:"0 6px 20px rgba(0,0,0,.5)",fontFamily:AP_BODY}}>
       <div style={{fontSize:9,textAlign:"center",letterSpacing:1.5,borderBottom:regra,paddingBottom:4}}>FUNDADO NO PAVILHÃO · EDIÇÃO SEMANAL</div>
       <div style={{fontFamily:AP_MAST,fontSize:46,lineHeight:1.15,textAlign:"center",margin:"4px 0"}}>O Apito Final</div>
@@ -5516,7 +5525,7 @@ function ApitoFinal({groupId,isAdmin=false}){
         <div style={{display:"flex",gap:8}}><button onClick={()=>setEditar(false)} style={{...btn,flex:1,border:`1px solid ${T}`,background:"transparent",color:T}}>Cancelar</button>
         <button onClick={escrever} disabled={aEscrever} style={{...btn,flex:1,border:"none",background:T,color:APITO_PAPEL}}>{aEscrever?"A escrever...":"✨ Escrever"}</button></div>
       </div>}
-    </div>
+    </div></>
   );
 }
 

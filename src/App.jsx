@@ -5376,7 +5376,7 @@ function manchetesApito(d){
     : d.mvp
     ? escolher([`${d.mvp} eleito o melhor em campo pelos colegas`,`${d.mvp} foi o homem do jogo`,`Os votos não deixam dúvidas: ${d.mvp} brilhou`],seed+1)
     : "A votação para o MVP ainda está aberta";
-  return {titulo,sub};
+  return {titulo:d.manchete||titulo,sub};
 }
 function useApitoFinal(groupId){
   const [d,setD]=useState(null);
@@ -5385,7 +5385,7 @@ function useApitoFinal(groupId){
     if(!groupId||!APITO_GRUPOS.includes(Number(groupId))) return;
     let vivo=true;
     (async()=>{
-      const{data:h}=await supabase.from("game_history").select("id,date,winner_team,mvp_name,players_count,resultado,description").eq("group_id",groupId).gt("players_count",0).order("date",{ascending:false}).limit(1);
+      const{data:h}=await supabase.from("game_history").select("id,date,winner_team,mvp_name,players_count,resultado,description,manchete,notas_cronica").eq("group_id",groupId).gt("players_count",0).order("date",{ascending:false}).limit(1);
       const jogo=h?.[0]; if(!jogo) return;
       const{data:att}=await supabase.from("game_attendance").select("player_id,player_name,team,game_date").eq("group_id",groupId).eq("game_date",jogo.date);
       const ids=[...new Set((att||[]).map(a=>a.player_id))];
@@ -5396,7 +5396,7 @@ function useApitoFinal(groupId){
       const sequencia=[...(pls||[])].sort((a,b)=>(b.current_streak||0)-(a.current_streak||0))[0];
       const{data:gi}=await supabase.from("game_info").select("date,time").eq("group_id",groupId).maybeSingle();
       if(!vivo) return;
-      setD({id:jogo.id,resultado:jogo.resultado||"",cronica:jogo.description||"",data:jogo.date,vencedor:jogo.winner_team,mvp:jogo.mvp_name,mvpEquipa:(att||[]).find(a=>a.player_name===jogo.mvp_name)?.team||null,jogadores:jogo.players_count,
+      setD({manchete:jogo.manchete||"",notas:jogo.notas_cronica||"",id:jogo.id,resultado:jogo.resultado||"",cronica:jogo.description||"",data:jogo.date,vencedor:jogo.winner_team,mvp:jogo.mvp_name,mvpEquipa:(att||[]).find(a=>a.player_name===jogo.mvp_name)?.team||null,jogadores:jogo.players_count,
         equipaA:(att||[]).filter(a=>a.team==="A").map(a=>a.player_name),equipaB:(att||[]).filter(a=>a.team==="B").map(a=>a.player_name),
         estreias,sequencia:sequencia&&(sequencia.current_streak||0)>=3?{nome:sequencia.name,n:sequencia.current_streak}:null,
         proximo:gi?.date?`${formatDisplayDate(gi.date)}${gi.time?`, ${gi.time}`:""}`:null});
@@ -5405,33 +5405,54 @@ function useApitoFinal(groupId){
   },[groupId,versao]);
   return [d,()=>setVersao(v=>v+1)];
 }
-const APITO_PAPEL="#f3ecdc", APITO_TINTA="#1a1712", APITO_VERMELHO="#b3261e";
+const APITO_PAPEL="#ecdfc0", APITO_TINTA="#2a2118", APITO_VERMELHO="#7a1f14";
+const AP_MAST="'UnifrakturMaguntia', 'Old English Text MT', serif", AP_HEAD="'Playfair Display', Georgia, serif", AP_BODY="'Old Standard TT', Georgia, serif";
 function desenharApito(d){
-  const W=1080,H=2600,c=document.createElement("canvas"); c.width=W;c.height=H;
+  const W=1080,c=document.createElement("canvas"); c.width=W;c.height=2800;
   const x=c.getContext("2d"); const {titulo,sub}=manchetesApito(d);
-  x.fillStyle=APITO_PAPEL; x.fillRect(0,0,W,H);
-  const linha=(y,w=3)=>{x.fillStyle=APITO_TINTA;x.fillRect(60,y,W-120,w);};
+  // papel envelhecido: fundo, manchas e grão
+  x.fillStyle=APITO_PAPEL; x.fillRect(0,0,W,2800);
+  const g=x.createRadialGradient(W/2,900,200,W/2,900,1100); g.addColorStop(0,"rgba(255,250,235,.35)"); g.addColorStop(1,"rgba(120,85,40,.28)");
+  x.fillStyle=g; x.fillRect(0,0,W,2800);
+  for(let i=0;i<9000;i++){ x.fillStyle=`rgba(80,55,25,${Math.random()*0.06})`; x.fillRect(Math.random()*W,Math.random()*2800,1.5,1.5); }
+  const T=APITO_TINTA; const linha=(y,w=2)=>{x.fillStyle=T;x.fillRect(60,y,W-120,w);};
+  const dupla=y=>{linha(y,5);linha(y+10,1.5);};
   const quebrar=(t,max,font)=>{x.font=font;const ps=t.split(" ");const ls=[];let l="";ps.forEach(p=>{const n=l?l+" "+p:p;if(x.measureText(n).width>max&&l){ls.push(l);l=p;}else l=n;});if(l)ls.push(l);return ls;};
-  x.textAlign="center"; x.fillStyle=APITO_TINTA;
-  x.font="400 150px 'Bebas Neue', Impact, sans-serif"; x.fillText("O APITO FINAL",W/2,190);
-  linha(215,6); x.font="italic 30px Georgia, serif"; x.fillText(`${formatDisplayDate(d.data)} · Edição semanal · ${d.jogadores} em campo`,W/2,258); linha(282,2);
-  x.fillStyle=APITO_VERMELHO; let y=400;
-  quebrar(titulo,W-140,"400 118px 'Bebas Neue', Impact, sans-serif").forEach(l=>{x.fillText(l,W/2,y);y+=112;});
-  x.fillStyle=APITO_TINTA; y+=4;
-  if(d.resultado){ x.font="400 84px 'Bebas Neue', Impact, sans-serif"; x.fillText(`EQUIPA A  ${d.resultado.replace("-"," – ")}  EQUIPA B`,W/2,y+40); y+=110; }
-  quebrar(sub,W-180,"italic 40px Georgia, serif").forEach(l=>{x.fillText(l,W/2,y);y+=50;});
-  y+=20; linha(y,2); y+=60;
-  x.textAlign="left"; const col=(tx,nomes,cx)=>{x.font="400 54px 'Bebas Neue', Impact, sans-serif";x.fillText(tx,cx,y);x.font="32px Georgia, serif";nomes.slice(0,8).forEach((n,i)=>x.fillText(n,cx,y+50+i*38));};
-  col(`EQUIPA A${d.vencedor==="A"?" ★":""}`,d.equipaA,80); col(`EQUIPA B${d.vencedor==="B"?" ★":""}`,d.equipaB,W/2+20);
-  y+=50+Math.max(d.equipaA.length,d.equipaB.length,1)*38+20; linha(y,2); y+=56;
+  x.textAlign="center"; x.fillStyle=T;
+  x.font=`22px ${AP_BODY}`; x.fillText("FUNDADO NO PAVILHÃO  ·  EDIÇÃO SEMANAL  ·  PREÇO: UM PASSE CERTO",W/2,78);
+  linha(96,1.5);
+  x.font=`128px ${AP_MAST}`; x.fillText("O Apito Final",W/2,222);
+  dupla(250);
+  x.font=`italic 28px ${AP_BODY}`; x.fillText(`${formatDisplayDate(d.data)}  ·  ${d.jogadores} em campo`,W/2,298);
+  linha(318,1.5);
+  x.fillStyle=APITO_VERMELHO; let y=420;
+  quebrar(titulo.toUpperCase(),W-130,`900 96px ${AP_HEAD}`).forEach(l=>{x.fillText(l,W/2,y);y+=100;});
+  x.fillStyle=T;
+  if(d.resultado){ x.font=`700 64px ${AP_BODY}`; x.fillText(`Equipa A  ${d.resultado.replace("-"," – ")}  Equipa B`,W/2,y+20); y+=90; }
+  quebrar(sub,W-200,`italic 36px ${AP_BODY}`).forEach(l=>{x.fillText(l,W/2,y);y+=46;});
+  y+=14; dupla(y); y+=60;
+  if(d.cronica){
+    x.textAlign="left"; const ls=quebrar(d.cronica,W-160,`31px ${AP_BODY}`);
+    // capitular
+    x.font=`900 92px ${AP_HEAD}`; const cap=ls[0][0]; x.fillText(cap,80,y+44); const cw=x.measureText(cap).width+12;
+    x.font=`31px ${AP_BODY}`;
+    const resto=quebrar(d.cronica.slice(1),W-160-cw,`31px ${AP_BODY}`);
+    resto.slice(0,2).forEach((l,i)=>x.fillText(l,80+cw,y+i*42));
+    quebrar(resto.slice(2).join(" "),W-160,`31px ${AP_BODY}`).forEach((l,i)=>x.fillText(l,80,y+(i+2)*42));
+    y+=Math.max(2,resto.length)*42+24; x.textAlign="center"; linha(y-10,1.5); y+=50;
+  }
+  x.textAlign="left";
+  const col=(tx,nomes,cx)=>{x.font=`900 40px ${AP_HEAD}`;x.fillText(tx,cx,y);x.font=`30px ${AP_BODY}`;nomes.slice(0,8).forEach((n,i)=>x.fillText(n,cx,y+48+i*38));};
+  col(`Equipa A${d.vencedor==="A"?" ★":""}`,d.equipaA,80); col(`Equipa B${d.vencedor==="B"?" ★":""}`,d.equipaB,W/2+20);
+  x.fillRect(W/2,y-30,1.5,48+Math.max(d.equipaA.length,d.equipaB.length,1)*38);
+  y+=48+Math.max(d.equipaA.length,d.equipaB.length,1)*38+20; linha(y,1.5); y+=52;
   x.textAlign="center";
-  if(d.cronica){ x.textAlign="left"; quebrar(d.cronica,W-160,"30px Georgia, serif").forEach(l=>{x.fillText(l,80,y);y+=40;}); y+=14; linha(y-20,1); y+=30; x.textAlign="center"; }
   const notas=[]; if(d.sequencia) notas.push(`${d.sequencia.nome}: ${d.sequencia.n} jogos seguidos sem falhar`); if(d.estreias.length) notas.push(`Estreia: ${d.estreias.join(", ")}`);
-  notas.forEach(n=>{quebrar(n,W-160,"34px Georgia, serif").forEach(l=>{x.fillText(l,W/2,y);y+=44;});y+=10;});
-  const fim=Math.max(y+30,1230);
-  linha(fim,6); x.font="400 44px 'Bebas Neue', Impact, sans-serif";
-  x.fillText(d.proximo?`PRÓXIMO JOGO: ${d.proximo.toUpperCase()}  ·  HOJEHAJOGO.PT`:"HOJEHAJOGO.PT",W/2,fim+60);
-  const out=document.createElement("canvas"); out.width=W; out.height=fim+120;
+  notas.forEach(n=>{quebrar(n,W-160,`italic 31px ${AP_BODY}`).forEach(l=>{x.fillText(l,W/2,y);y+=42;});y+=6;});
+  const fim=Math.max(y+20,1230);
+  dupla(fim); x.font=`700 34px ${AP_BODY}`;
+  x.fillText(d.proximo?`Próximo jogo: ${d.proximo}  ·  hojehajogo.pt`:"hojehajogo.pt",W/2,fim+66);
+  const out=document.createElement("canvas"); out.width=W; out.height=fim+110;
   out.getContext("2d").drawImage(c,0,0);
   return out;
 }
@@ -5439,50 +5460,61 @@ function ApitoFinal({groupId,isAdmin=false}){
   const [d,recarregar]=useApitoFinal(groupId);
   const [aGerar,setAGerar]=useState(false);
   const [editar,setEditar]=useState(false);
-  const [res,setRes]=useState(""); const [cron,setCron]=useState("");
+  const [res,setRes]=useState(""); const [notas,setNotas]=useState("");
+  const [aEscrever,setAEscrever]=useState(false); const [erro,setErro]=useState("");
   if(!d) return null;
-  const guardar=async()=>{
-    const{error}=await supabase.from("game_history").update({resultado:res.trim()||null,description:cron.trim()||null}).eq("id",d.id);
-    if(!error){ setEditar(false); recarregar(); }
-  };
   const {titulo,sub}=manchetesApito(d);
+  const escrever=async()=>{
+    if(!notas.trim()){ setErro("Escreve umas notas sobre o jogo."); return; }
+    setAEscrever(true); setErro("");
+    const{data,error}=await supabase.functions.invoke("apito-cronica",{body:{history_id:d.id,notas:notas.trim(),resultado:res.trim()}});
+    setAEscrever(false);
+    if(error||data?.error){ setErro(data?.error||"Não foi possível escrever a crónica. Tenta outra vez."); return; }
+    setEditar(false); recarregar();
+  };
   const partilhar=async()=>{
     setAGerar(true);
     try{
-      await document.fonts?.load?.("400 100px 'Bebas Neue'").catch(()=>{});
+      await Promise.all(["128px 'UnifrakturMaguntia'","900 96px 'Playfair Display'","31px 'Old Standard TT'","italic 31px 'Old Standard TT'","700 31px 'Old Standard TT'"].map(f=>document.fonts?.load?.(f).catch(()=>{})));
       const blob=await new Promise(r=>desenharApito(d).toBlob(r,"image/png"));
       const f=new File([blob],`apito-final-${d.data}.png`,{type:"image/png"});
       if(navigator.canShare?.({files:[f]})) await navigator.share({files:[f],text:`📰 O Apito Final — ${titulo}`}).catch(()=>{});
       else{ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=f.name; a.click(); }
     } finally { setAGerar(false); }
   };
-  const serif="Georgia, 'Times New Roman', serif";
+  const T=APITO_TINTA, regra=`1px solid ${T}`, dupla={borderTop:`3px solid ${T}`,borderBottom:regra,height:3};
+  const btn={width:"100%",padding:"10px",borderRadius:2,fontFamily:AP_BODY,fontWeight:700,fontSize:14,cursor:"pointer"};
   return (
-    <div style={{background:APITO_PAPEL,color:APITO_TINTA,borderRadius:6,padding:"16px 16px 14px",marginBottom:14,boxShadow:"0 6px 20px rgba(0,0,0,.45)"}}>
-      <div style={{fontFamily:"'Bebas Neue',Impact,sans-serif",fontSize:44,lineHeight:1,textAlign:"center",letterSpacing:1}}>O APITO FINAL</div>
-      <div style={{borderTop:`3px solid ${APITO_TINTA}`,borderBottom:`1px solid ${APITO_TINTA}`,margin:"6px 0 12px",padding:"4px 0",textAlign:"center",fontFamily:serif,fontStyle:"italic",fontSize:12}}>{formatDisplayDate(d.data)} · {d.jogadores} em campo</div>
-      <div style={{fontFamily:"'Bebas Neue',Impact,sans-serif",fontSize:38,lineHeight:.95,textAlign:"center",color:APITO_VERMELHO,textWrap:"balance"}}>{titulo}</div>
-      {d.resultado&&<div style={{fontFamily:"'Bebas Neue',Impact,sans-serif",fontSize:30,textAlign:"center",marginTop:6}}>EQUIPA A {d.resultado.replace("-"," – ")} EQUIPA B</div>}
-      <div style={{fontFamily:serif,fontStyle:"italic",fontSize:15,textAlign:"center",margin:"8px 0 12px"}}>{sub}</div>
-      {d.cronica&&<p style={{fontFamily:serif,fontSize:14,lineHeight:1.55,margin:"0 0 12px",textAlign:"justify",hyphens:"auto"}}>{d.cronica}</p>}
-      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,borderTop:`1px solid ${APITO_TINTA}`,paddingTop:10}}>
-        {[["A",d.equipaA],["B",d.equipaB]].map(([t,ns])=>(
-          <div key={t}><div style={{fontFamily:"'Bebas Neue',Impact,sans-serif",fontSize:20}}>EQUIPA {t}{d.vencedor===t?" ★":""}</div>
-            <div style={{fontFamily:serif,fontSize:13,lineHeight:1.45}}>{ns.join(", ")||"—"}</div></div>
+    <div style={{background:`radial-gradient(ellipse at 50% 35%, #f6edd4 0%, ${APITO_PAPEL} 55%, #d9c79c 100%)`,color:T,padding:"12px 14px 14px",marginBottom:14,boxShadow:"0 6px 20px rgba(0,0,0,.5)",fontFamily:AP_BODY}}>
+      <div style={{fontSize:9,textAlign:"center",letterSpacing:1.5,borderBottom:regra,paddingBottom:4}}>FUNDADO NO PAVILHÃO · EDIÇÃO SEMANAL</div>
+      <div style={{fontFamily:AP_MAST,fontSize:46,lineHeight:1.15,textAlign:"center",margin:"4px 0"}}>O Apito Final</div>
+      <div style={dupla}/>
+      <div style={{textAlign:"center",fontStyle:"italic",fontSize:12,padding:"5px 0",borderBottom:regra}}>{formatDisplayDate(d.data)} · {d.jogadores} em campo</div>
+      <div style={{fontFamily:AP_HEAD,fontWeight:900,fontSize:30,lineHeight:1.02,textAlign:"center",color:APITO_VERMELHO,textTransform:"uppercase",margin:"12px 0 6px",textWrap:"balance"}}>{titulo}</div>
+      {d.resultado&&<div style={{fontWeight:700,fontSize:22,textAlign:"center"}}>Equipa A {d.resultado.replace("-"," – ")} Equipa B</div>}
+      <div style={{fontStyle:"italic",fontSize:15,textAlign:"center",margin:"6px 0 10px"}}>{sub}</div>
+      <div style={dupla}/>
+      {d.cronica&&<p style={{fontSize:14.5,lineHeight:1.55,margin:"10px 0",textAlign:"justify",hyphens:"auto"}}>
+        <span style={{float:"left",fontFamily:AP_HEAD,fontWeight:900,fontSize:46,lineHeight:.85,margin:"4px 6px 0 0"}}>{d.cronica[0]}</span>{d.cronica.slice(1)}</p>}
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",borderTop:regra,paddingTop:8,clear:"both"}}>
+        {[["A",d.equipaA],["B",d.equipaB]].map(([t,ns],i)=>(
+          <div key={t} style={{padding:i?"0 0 0 10px":"0 10px 0 0",borderLeft:i?regra:"none"}}><div style={{fontFamily:AP_HEAD,fontWeight:900,fontSize:16}}>Equipa {t}{d.vencedor===t?" ★":""}</div>
+            <div style={{fontSize:13,lineHeight:1.45}}>{ns.join(", ")||"—"}</div></div>
         ))}
       </div>
-      {(d.sequencia||d.estreias.length>0)&&<div style={{borderTop:`1px solid ${APITO_TINTA}`,marginTop:10,paddingTop:8,fontFamily:serif,fontSize:13,lineHeight:1.5}}>
-        {d.sequencia&&<div>🔥 <b>{d.sequencia.nome}</b>: {d.sequencia.n} jogos seguidos sem falhar</div>}
-        {d.estreias.length>0&&<div>🆕 Estreia: <b>{d.estreias.join(", ")}</b></div>}
+      {(d.sequencia||d.estreias.length>0)&&<div style={{borderTop:regra,marginTop:8,paddingTop:6,fontSize:13,lineHeight:1.5,fontStyle:"italic",textAlign:"center"}}>
+        {d.sequencia&&<div><b>{d.sequencia.nome}</b>: {d.sequencia.n} jogos seguidos sem falhar</div>}
+        {d.estreias.length>0&&<div>Estreia: <b>{d.estreias.join(", ")}</b></div>}
       </div>}
-      {d.proximo&&<div style={{borderTop:`3px solid ${APITO_TINTA}`,marginTop:10,paddingTop:6,textAlign:"center",fontFamily:"'Bebas Neue',Impact,sans-serif",fontSize:18,letterSpacing:.5}}>PRÓXIMO JOGO: {d.proximo.toUpperCase()}</div>}
-      <button onClick={partilhar} disabled={aGerar} style={{marginTop:12,width:"100%",padding:"11px",borderRadius:8,border:"none",background:APITO_TINTA,color:APITO_PAPEL,fontWeight:800,fontSize:14,cursor:"pointer"}}>{aGerar?"A preparar...":"📰 Partilhar a capa"}</button>
-      {isAdmin&&!editar&&<button onClick={()=>{setRes(d.resultado);setCron(d.cronica);setEditar(true);}} style={{marginTop:8,width:"100%",padding:"9px",borderRadius:8,border:`1px solid ${APITO_TINTA}`,background:"transparent",color:APITO_TINTA,fontWeight:700,fontSize:13,cursor:"pointer"}}>✏️ Escrever a crónica</button>}
+      {d.proximo&&<><div style={{...dupla,marginTop:8}}/><div style={{paddingTop:5,textAlign:"center",fontWeight:700,fontSize:13}}>Próximo jogo: {d.proximo}</div></>}
+      <button onClick={partilhar} disabled={aGerar} style={{...btn,marginTop:12,border:"none",background:T,color:APITO_PAPEL}}>{aGerar?"A preparar...":"📰 Partilhar a capa"}</button>
+      {isAdmin&&!editar&&<button onClick={()=>{setRes(d.resultado);setNotas(d.notas);setErro("");setEditar(true);}} style={{...btn,marginTop:8,border:`1px solid ${T}`,background:"transparent",color:T}}>✍️ Escrever a crónica com IA</button>}
       {isAdmin&&editar&&<div style={{marginTop:10,display:"grid",gap:8}}>
-        <input value={res} onChange={e=>setRes(e.target.value)} placeholder="Resultado (ex: 6-0)" style={{padding:9,borderRadius:6,border:`1px solid ${APITO_TINTA}`,background:"#fff",color:APITO_TINTA,fontSize:14}}/>
-        <textarea value={cron} onChange={e=>setCron(e.target.value)} rows={5} placeholder="O que se passou no jogo..." style={{padding:9,borderRadius:6,border:`1px solid ${APITO_TINTA}`,background:"#fff",color:APITO_TINTA,fontSize:14,fontFamily:serif}}/>
-        <div style={{display:"flex",gap:8}}><button onClick={()=>setEditar(false)} style={{flex:1,padding:9,borderRadius:6,border:`1px solid ${APITO_TINTA}`,background:"transparent",color:APITO_TINTA,fontWeight:700}}>Cancelar</button>
-        <button onClick={guardar} style={{flex:1,padding:9,borderRadius:6,border:"none",background:APITO_TINTA,color:APITO_PAPEL,fontWeight:800}}>Guardar</button></div>
+        <input value={res} onChange={e=>setRes(e.target.value)} placeholder="Resultado (ex: 6-0)" style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY}}/>
+        <textarea value={notas} onChange={e=>setNotas(e.target.value)} rows={5} placeholder="O que aconteceu? Ex: o Giro na baliza fez a diferença, o Vítor marcou muitos golos..." style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY}}/>
+        {erro&&<div style={{color:APITO_VERMELHO,fontSize:13}}>{erro}</div>}
+        <div style={{display:"flex",gap:8}}><button onClick={()=>setEditar(false)} style={{...btn,flex:1,border:`1px solid ${T}`,background:"transparent",color:T}}>Cancelar</button>
+        <button onClick={escrever} disabled={aEscrever} style={{...btn,flex:1,border:"none",background:T,color:APITO_PAPEL}}>{aEscrever?"A escrever...":"✨ Escrever"}</button></div>
       </div>}
     </div>
   );
@@ -7364,7 +7396,7 @@ function GroupCodeCard({groupId, isAdmin=false, showToast=()=>{}}) {
 // ── CSS ──────────────────────────────────────────────────────────────────────
 function getCss() {
   return `
-@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;600;700;800&family=UnifrakturMaguntia&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Playfair+Display:wght@800;900&display=swap');
 @keyframes pulse-gold{0%,100%{box-shadow:0 0 0 0 rgba(212,175,55,0.3)}50%{box-shadow:0 0 0 8px rgba(212,175,55,0)}}@keyframes spin{to{transform:rotate(360deg);}}
 @keyframes fadeIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
 /* Quem pediu ao sistema para reduzir movimento tem motivo para isso. O conteúdo

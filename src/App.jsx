@@ -5634,9 +5634,6 @@ function PlayerView({gameInfo,cdStr,confirmed,waiting,notYet,naoVao=[],guests,sp
             💬 Chat
             {temMensagemNaoLida(messages,gameInfo.group_id,player.id)&&<span style={{position:"absolute",top:4,right:8,width:7,height:7,background:"#dc2626",borderRadius:"50%"}}/>}
           </button>
-          <button onClick={()=>setView("zona")} style={{flex:1,padding:"10px",background:"#141414",border:"1px solid #262626",borderRadius:12,color:"white",fontSize:13,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
-            🌍 Zona
-          </button>
           <button onClick={()=>setView("novidades")} style={{flex:1,padding:"10px",background:"#141414",border:"1px solid #262626",borderRadius:12,color:"white",fontSize:13,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6,position:"relative"}}>
             📣 Novidades
             {temNovidadeNaoLida(player.id)&&<span style={{position:"absolute",top:4,right:8,width:7,height:7,background:"#dc2626",borderRadius:"50%"}}/>}
@@ -6037,9 +6034,6 @@ function AdminView({gameInfo,cdStr,confirmed,waiting,notYet,naoVao=[],guests,spo
           <button onClick={()=>setView("chat")} style={{flex:1,padding:"10px",background:"#141414",border:"1px solid #262626",borderRadius:12,color:"white",fontSize:13,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6,position:"relative"}}>
             💬 Chat
             {temMensagemNaoLida(messages,gameInfo?.group_id,currentUser.id)&&<span style={{position:"absolute",top:4,right:8,width:7,height:7,background:"#dc2626",borderRadius:"50%"}}/>}
-          </button>
-          <button onClick={()=>setView("zona")} style={{flex:1,padding:"10px",background:"#141414",border:"1px solid #262626",borderRadius:12,color:"white",fontSize:13,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
-            🌍 Zona
           </button>
           <button onClick={()=>setView("novidades")} style={{flex:1,padding:"10px",background:"#141414",border:"1px solid #262626",borderRadius:12,color:"white",fontSize:13,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6,position:"relative"}}>
             📣 Novidades

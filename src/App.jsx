@@ -5396,6 +5396,15 @@ function marcarNovidadesVistas(playerId) {
 // Só para o grupo 37 por agora. Tudo vem do que já está na base de dados;
 // as manchetes saem de listas fixas, sem IA.
 const APITO_GRUPOS=[37];
+// Ponto vermelho no botão do jornal: aparece quando sai uma edição nova
+// (votação do MVP fechada) que este telemóvel ainda não abriu.
+const apitoChave=gid=>`hhj_apito_visto_${gid}`;
+function edicaoApitoNova(history=[],gid){
+  if(!APITO_GRUPOS.includes(Number(gid))) return false;
+  const ult=[...history].filter(h=>h.players_count>0&&h.mvp_finalized).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
+  if(!ult) return false;
+  try{ return localStorage.getItem(apitoChave(gid))!==String(ult.id); }catch{ return false; }
+}
 const escolher=(arr,seed)=>arr[Math.abs(seed)%arr.length];
 function manchetesApito(d){
   const seed=[...(d.data||"")].reduce((a,c)=>a+c.charCodeAt(0),0);
@@ -5495,6 +5504,7 @@ function ApitoFinal({groupId,isAdmin=false}){
   const [editar,setEditar]=useState(false);
   const [res,setRes]=useState(""); const [notas,setNotas]=useState("");
   const [aEscrever,setAEscrever]=useState(false); const [erro,setErro]=useState("");
+  useEffect(()=>{ if(d?.pronto&&d?.id){ try{ localStorage.setItem(apitoChave(groupId),String(d.id)); }catch{} } },[d?.pronto,d?.id,groupId]);
   if(!d) return null;
   // Só sai depois de fechar a votação do MVP (12h depois de fechar o jogo).
   // O admin vê-o antes, para preparar a crónica.
@@ -5842,7 +5852,7 @@ function PlayerView({gameInfo,cdStr,confirmed,waiting,notYet,naoVao=[],guests,sp
           </button>
           <button onClick={()=>setView("novidades")} style={{flex:1,padding:"10px",background:"#141414",border:"1px solid #262626",borderRadius:12,color:"white",fontSize:13,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6,position:"relative"}}>
             {APITO_GRUPOS.includes(Number(gameInfo?.group_id))?"📰 Jornal da semana":"📣 Novidades"}
-            {!APITO_GRUPOS.includes(Number(gameInfo?.group_id))&&temNovidadeNaoLida(player.id)&&<span style={{position:"absolute",top:4,right:8,width:7,height:7,background:"#dc2626",borderRadius:"50%"}}/>}
+            {(APITO_GRUPOS.includes(Number(gameInfo?.group_id))?edicaoApitoNova(history,gameInfo?.group_id):temNovidadeNaoLida(player.id))&&<span style={{position:"absolute",top:4,right:8,width:7,height:7,background:"#dc2626",borderRadius:"50%"}}/>}
           </button>
         </div>
         <ExpandableCard title={`⚙️ A MINHA POSIÇÃO (${player.position||cfg.positions[0]})`}>
@@ -6243,7 +6253,7 @@ function AdminView({gameInfo,cdStr,confirmed,waiting,notYet,naoVao=[],guests,spo
           </button>
           <button onClick={()=>setView("novidades")} style={{flex:1,padding:"10px",background:"#141414",border:"1px solid #262626",borderRadius:12,color:"white",fontSize:13,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6,position:"relative"}}>
             {APITO_GRUPOS.includes(Number(gameInfo?.group_id))?"📰 Jornal da semana":"📣 Novidades"}
-            {!APITO_GRUPOS.includes(Number(gameInfo?.group_id))&&temNovidadeNaoLida(currentUser.id)&&<span style={{position:"absolute",top:4,right:8,width:7,height:7,background:"#dc2626",borderRadius:"50%"}}/>}
+            {(APITO_GRUPOS.includes(Number(gameInfo?.group_id))?edicaoApitoNova(history,gameInfo?.group_id):temNovidadeNaoLida(currentUser.id))&&<span style={{position:"absolute",top:4,right:8,width:7,height:7,background:"#dc2626",borderRadius:"50%"}}/>}
           </button>
         </div>
         {/* O último jogo a sério, não a última linha do histórico: pagar uma

@@ -1668,7 +1668,7 @@ export default function App() {
     // fechar à mão gravava-os, e as contas ficavam diferentes consoante quem
     // tinha fechado o jogo.
     for(const p of confirmedMembers.filter(p=>!p.is_guest)){
-      await supabase.from("game_attendance").insert({game_date:gameInfo.date,player_id:p.id,player_name:p.name,group_id:gid,team:p.team||null});
+      await supabase.from("game_attendance").insert({game_date:gameInfo.date,player_id:p.id,player_name:p.name,group_id:gid,team:p.team||null,gr:["GR","Guarda-Redes"].includes(p.position)});
     }
     for(const p of confirmedMembers.filter(p=>!p.is_guest)){
       const pl=freshPlayers.find(m=>m.id===p.id);
@@ -5429,7 +5429,7 @@ function useApitoFinal(groupId){
     (async()=>{
       const{data:h}=await supabase.from("game_history").select("id,date,winner_team,mvp_name,players_count,resultado,description,manchete,notas_cronica,mvp_finalized,closed_at,convidados").eq("group_id",groupId).gt("players_count",0).order("date",{ascending:false}).limit(1);
       const jogo=h?.[0]; if(!jogo) return;
-      const{data:att}=await supabase.from("game_attendance").select("player_id,player_name,team,game_date").eq("group_id",groupId).eq("game_date",jogo.date);
+      const{data:att}=await supabase.from("game_attendance").select("player_id,player_name,team,game_date,gr").eq("group_id",groupId).eq("game_date",jogo.date);
       const ids=[...new Set((att||[]).map(a=>a.player_id))];
       const{data:pls}=ids.length?await supabase.from("players").select("id,name,current_streak").in("id",ids):{data:[]};
       const{data:todas}=ids.length?await supabase.from("game_attendance").select("player_id").eq("group_id",groupId).in("player_id",ids):{data:[]};
@@ -5439,7 +5439,7 @@ function useApitoFinal(groupId){
       const{data:gi}=await supabase.from("game_info").select("date,time").eq("group_id",groupId).maybeSingle();
       if(!vivo) return;
       setD({pronto:!!jogo.mvp_finalized,sai:jogo.closed_at?new Date(new Date(jogo.closed_at).getTime()+12*3600e3+20*60e3):null,manchete:jogo.manchete||"",notas:jogo.notas_cronica||"",id:jogo.id,resultado:jogo.resultado||"",cronica:jogo.description||"",data:jogo.date,vencedor:jogo.winner_team,mvp:jogo.mvp_name,mvpEquipa:(att||[]).find(a=>a.player_name===jogo.mvp_name)?.team||null,jogadores:jogo.players_count,
-        equipaA:[...(att||[]).filter(a=>a.team==="A").map(a=>a.player_name),...(jogo.convidados||[]).filter(c=>c.equipa==="A").map(c=>c.nome)],equipaB:[...(att||[]).filter(a=>a.team==="B").map(a=>a.player_name),...(jogo.convidados||[]).filter(c=>c.equipa==="B").map(c=>c.nome)],
+        equipaA:[...(att||[]).filter(a=>a.team==="A").sort((x,y)=>(y.gr?1:0)-(x.gr?1:0)).map(a=>(a.gr?"🧤 ":"")+a.player_name),...(jogo.convidados||[]).filter(c=>c.equipa==="A").map(c=>c.nome)],equipaB:[...(att||[]).filter(a=>a.team==="B").sort((x,y)=>(y.gr?1:0)-(x.gr?1:0)).map(a=>(a.gr?"🧤 ":"")+a.player_name),...(jogo.convidados||[]).filter(c=>c.equipa==="B").map(c=>c.nome)],
         estreias,sequencia:sequencia&&(sequencia.current_streak||0)>=3?{nome:sequencia.name,n:sequencia.current_streak}:null,
         proximo:gi?.date?`${formatDisplayDate(gi.date)}${gi.time?`, ${gi.time}`:""}`:null});
     })().catch(()=>{});
@@ -6757,7 +6757,7 @@ function HistoricoCard({h, groupId, sportType="futsal", showToast, reloadAll, ga
   const loadJogadores = async() => {
     if(jogadores.length>0){ setOpen(v=>!v); return; }
     setLoadingJogadores(true);
-    const{data}=await supabase.from("game_attendance").select("player_name,team").eq("game_date",h.date).eq("group_id",groupId).order("player_name");
+    const{data}=await supabase.from("game_attendance").select("id,player_name,team,gr").eq("game_date",h.date).eq("group_id",groupId).order("player_name");
     const conv=(Array.isArray(h.convidados)?h.convidados:[]).map(c=>({player_name:c.nome,convidado:true,team:c.equipa||null}));
     setJogadores([...(data||[]),...conv]);
     setLoadingJogadores(false);
@@ -6778,10 +6778,13 @@ function HistoricoCard({h, groupId, sportType="futsal", showToast, reloadAll, ga
     </div>;
   };
   const coluna=(t)=>{
-    const ls=jogadores.filter(j=>(j.team||null)===t); if(!ls.length) return null;
+    // Como no futebol a sério: o guarda-redes à cabeça, com as luvas.
+    const ls=jogadores.filter(j=>(j.team||null)===t).sort((a,b)=>(b.gr?1:0)-(a.gr?1:0)); if(!ls.length) return null;
+    const trocarGR=async(j)=>{ if(!isAdmin||!j.id) return; const gr=!j.gr; setJogadores(js=>js.map(x=>x===j?{...x,gr}:x)); const{error}=await supabase.from("game_attendance").update({gr}).eq("id",j.id); if(error){ showToast?.("Não foi possível guardar","err"); setJogadores(js=>js.map(x=>x.id===j.id?{...x,gr:!gr}:x)); } };
     return <div style={{flex:1,minWidth:0}}>
       <div style={{fontSize:10,fontWeight:800,letterSpacing:1.2,color:h.winner_team===t?"#d4af37":"#98a290",marginBottom:6}}>{t?teamLabel(teamConfig,t).toUpperCase():"SEM EQUIPA"}{h.winner_team===t?" · 🏆":""}</div>
-      {ls.map((j,i)=><div key={i} style={{fontSize:13,color:"#e9eadf",padding:"5px 0",borderBottom:"1px solid #1f2319",display:"flex",alignItems:"center",gap:6,overflow:"hidden"}}>
+      {ls.map((j,i)=><div key={i} onClick={()=>trocarGR(j)} style={{fontSize:13,color:"#e9eadf",padding:"5px 0",borderBottom:"1px solid #1f2319",display:"flex",alignItems:"center",gap:6,overflow:"hidden",cursor:isAdmin&&j.id?"pointer":"default"}}>
+        {j.gr&&<span title="Guarda-redes" style={{fontSize:13}}>🧤</span>}
         <span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{j.player_name}</span>
         {j.player_name===h.mvp_name&&<span style={{fontSize:11}}>⭐</span>}
         {j.convidado&&<span style={{fontSize:9,fontWeight:800,color:"#98a290",border:"1px solid #2e3324",borderRadius:6,padding:"1px 5px",flexShrink:0}}>CONV.</span>}
@@ -6849,7 +6852,7 @@ function HistoricoCard({h, groupId, sportType="futsal", showToast, reloadAll, ga
       {open&&jogadores.length>0&&(
         <div style={{borderTop:"1px solid #22261b",padding:"12px 16px",background:"#0f110c"}}>
           {jogadores.some(j=>j.team==="A"||j.team==="B")
-            ?<><div style={{display:"flex",gap:16}}>{coluna("A")}{coluna("B")}</div>{jogadores.some(j=>!j.team)&&<div style={{marginTop:12}}>{coluna(null)}</div>}</>
+            ?<><div style={{display:"flex",gap:16}}>{coluna("A")}{coluna("B")}</div>{isAdmin&&<div style={{fontSize:11,color:"#6f7766",marginTop:8}}>Toca num nome para marcar ou tirar o guarda-redes 🧤</div>}{jogadores.some(j=>!j.team)&&<div style={{marginTop:12}}>{coluna(null)}</div>}</>
             :<div style={{display:"flex",flexWrap:"wrap",gap:6}}>{jogadores.map((j,i)=><span key={i} style={{background:"#1a2e1a",border:"1px solid #262626",borderRadius:20,padding:"4px 10px",fontSize:12,color:"#4ade80",fontWeight:600}}>{j.player_name}{j.convidado?" (conv.)":""}</span>)}</div>}
         </div>
       )}

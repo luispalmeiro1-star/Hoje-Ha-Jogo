@@ -5427,12 +5427,24 @@ function useApitoFinal(groupId){
       const{data:todas}=ids.length?await supabase.from("game_attendance").select("player_id").eq("group_id",groupId).in("player_id",ids):{data:[]};
       const nJogos={}; (todas||[]).forEach(a=>{nJogos[a.player_id]=(nJogos[a.player_id]||0)+1;});
       const estreias=(pls||[]).filter(p=>nJogos[p.id]===1).map(p=>p.name);
-      const sequencia=[...(pls||[])].sort((a,b)=>(b.current_streak||0)-(a.current_streak||0))[0];
+      // Rei das vitórias da época (desde setembro) e quem regressou após faltar.
+      const inicioEpoca=`${Number(jogo.date.slice(0,4))-(Number(jogo.date.slice(5,7))<8?1:0)}-08-01`;
+      const{data:hist}=await supabase.from("game_history").select("date,winner_team").eq("group_id",groupId).gt("players_count",0).lte("date",jogo.date).order("date");
+      const datas=(hist||[]).map(x=>x.date);
+      const venc=Object.fromEntries((hist||[]).filter(x=>x.date>=inicioEpoca).map(x=>[x.date,x.winner_team]));
+      const{data:epoca}=await supabase.from("game_attendance").select("player_name,team,game_date").eq("group_id",groupId).gte("game_date",inicioEpoca).lte("game_date",jogo.date);
+      const vit={}; (epoca||[]).forEach(a=>{ if(a.team&&venc[a.game_date]===a.team) vit[a.player_name]=(vit[a.player_name]||0)+1; });
+      const maxV=Math.max(0,...Object.values(vit));
+      const reis=Object.keys(vit).filter(n=>vit[n]===maxV);
+      const{data:antes}=ids.length?await supabase.from("game_attendance").select("player_id,game_date").eq("group_id",groupId).in("player_id",ids).lt("game_date",jogo.date):{data:[]};
+      const ult={}; (antes||[]).forEach(a=>{ if(!ult[a.player_id]||a.game_date>ult[a.player_id]) ult[a.player_id]=a.game_date; });
+      const iJogo=datas.indexOf(jogo.date);
+      const regressos=(pls||[]).filter(p=>ult[p.id]).map(p=>({nome:p.name,faltou:iJogo-datas.indexOf(ult[p.id])-1})).filter(x=>x.faltou>=2).sort((a,b)=>b.faltou-a.faltou);
       const{data:gi}=await supabase.from("game_info").select("date,time").eq("group_id",groupId).maybeSingle();
       if(!vivo) return;
       setD({pronto:!!jogo.mvp_finalized,sai:jogo.closed_at?new Date(new Date(jogo.closed_at).getTime()+12*3600e3+20*60e3):null,manchete:jogo.manchete||"",notas:jogo.notas_cronica||"",id:jogo.id,resultado:jogo.resultado||"",cronica:jogo.description||"",data:jogo.date,vencedor:jogo.winner_team,mvp:jogo.mvp_name,mvpEquipa:(att||[]).find(a=>a.player_name===jogo.mvp_name)?.team||null,jogadores:jogo.players_count,
         equipaA:[...(att||[]).filter(a=>a.team==="A").sort((x,y)=>(y.gr?1:0)-(x.gr?1:0)).map(a=>(a.gr?"🧤 ":"")+a.player_name),...(jogo.convidados||[]).filter(c=>c.equipa==="A").map(c=>c.nome)],equipaB:[...(att||[]).filter(a=>a.team==="B").sort((x,y)=>(y.gr?1:0)-(x.gr?1:0)).map(a=>(a.gr?"🧤 ":"")+a.player_name),...(jogo.convidados||[]).filter(c=>c.equipa==="B").map(c=>c.nome)],
-        estreias,sequencia:sequencia&&(sequencia.current_streak||0)>=3?{nome:sequencia.name,n:sequencia.current_streak}:null,
+        estreias,reiVitorias:maxV>=2&&reis.length<=3?{nomes:reis,n:maxV}:null,regresso:regressos[0]||null,
         proximo:gi?.date?`${formatDisplayDate(gi.date)}${gi.time?`, ${gi.time}`:""}`:null});
     })().catch(()=>{});
     return ()=>{ vivo=false; };
@@ -5481,7 +5493,7 @@ function desenharApito(d){
   x.fillRect(W/2,y-30,1.5,48+Math.max(d.equipaA.length,d.equipaB.length,1)*38);
   y+=48+Math.max(d.equipaA.length,d.equipaB.length,1)*38+20; linha(y,1.5); y+=52;
   x.textAlign="center";
-  const notas=[]; if(d.sequencia) notas.push(`${d.sequencia.nome}: ${d.sequencia.n} jogos seguidos sem falhar`); if(d.estreias.length) notas.push(`Estreia: ${d.estreias.join(", ")}`);
+  const notas=[]; if(d.reiVitorias) notas.push(`🏆 Rei das vitórias: ${d.reiVitorias.nomes.join(", ")}, com ${d.reiVitorias.n} esta época`); if(d.regresso) notas.push(`🔙 ${d.regresso.nome} regressa ao pavilhão após ${d.regresso.faltou} jogos de ausência`); if(d.estreias.length) notas.push(`Estreia: ${d.estreias.join(", ")}`);
   notas.forEach(n=>{quebrar(n,W-160,`italic 31px ${AP_BODY}`).forEach(l=>{x.fillText(l,W/2,y);y+=42;});y+=6;});
   const fim=Math.max(y+20,1230);
   dupla(fim); x.font=`700 34px ${AP_BODY}`;
@@ -5547,8 +5559,9 @@ function ApitoFinal({groupId,isAdmin=false}){
             <div style={{fontSize:13,lineHeight:1.45}}>{ns.join(", ")||"—"}</div></div>
         ))}
       </div>
-      {(d.sequencia||d.estreias.length>0)&&<div style={{borderTop:regra,marginTop:8,paddingTop:6,fontSize:13,lineHeight:1.5,fontStyle:"italic",textAlign:"center"}}>
-        {d.sequencia&&<div><b>{d.sequencia.nome}</b>: {d.sequencia.n} jogos seguidos sem falhar</div>}
+      {(d.reiVitorias||d.regresso||d.estreias.length>0)&&<div style={{borderTop:regra,marginTop:8,paddingTop:6,fontSize:13,lineHeight:1.5,fontStyle:"italic",textAlign:"center"}}>
+        {d.reiVitorias&&<div>🏆 Rei das vitórias: <b>{d.reiVitorias.nomes.join(", ")}</b>, com {d.reiVitorias.n} esta época</div>}
+        {d.regresso&&<div>🔙 <b>{d.regresso.nome}</b> regressa ao pavilhão após {d.regresso.faltou} jogos de ausência</div>}
         {d.estreias.length>0&&<div>Estreia: <b>{d.estreias.join(", ")}</b></div>}
       </div>}
       {d.proximo&&<><div style={{...dupla,marginTop:8}}/><div style={{paddingTop:5,textAlign:"center",fontWeight:700,fontSize:13}}>Próximo jogo: {d.proximo}</div></>}

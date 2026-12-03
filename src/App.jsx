@@ -5527,7 +5527,7 @@ function NovidadesView({player, onBack, groupId}) {
       <div style={{background:"#141414",padding:"16px 16px 20px",borderBottom:"1px solid #262626"}}>
         <div style={{display:"flex",alignItems:"center",gap:10}}>
           <button className="field-nav-btn" onClick={onBack}><Icon name="left" size={14}/></button>
-          <span style={{fontFamily:"'Bebas Neue',cursive",fontSize:20,color:"white",letterSpacing:2}}>NOVIDADES</span>
+          <span style={{fontFamily:"'Bebas Neue',cursive",fontSize:20,color:"white",letterSpacing:2}}>{APITO_GRUPOS.includes(Number(groupId))?"JORNAL DA SEMANA":"NOVIDADES"}</span>
         </div>
       </div>
       <div style={{padding:16}}>
@@ -5799,7 +5799,7 @@ function PlayerView({gameInfo,cdStr,confirmed,waiting,notYet,naoVao=[],guests,sp
             {temMensagemNaoLida(messages,gameInfo.group_id,player.id)&&<span style={{position:"absolute",top:4,right:8,width:7,height:7,background:"#dc2626",borderRadius:"50%"}}/>}
           </button>
           <button onClick={()=>setView("novidades")} style={{flex:1,padding:"10px",background:"#141414",border:"1px solid #262626",borderRadius:12,color:"white",fontSize:13,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6,position:"relative"}}>
-            📣 Novidades
+            {APITO_GRUPOS.includes(Number(gameInfo?.group_id))?"📰 Jornal da semana":"📣 Novidades"}
             {temNovidadeNaoLida(player.id)&&<span style={{position:"absolute",top:4,right:8,width:7,height:7,background:"#dc2626",borderRadius:"50%"}}/>}
           </button>
         </div>
@@ -6200,7 +6200,7 @@ function AdminView({gameInfo,cdStr,confirmed,waiting,notYet,naoVao=[],guests,spo
             {temMensagemNaoLida(messages,gameInfo?.group_id,currentUser.id)&&<span style={{position:"absolute",top:4,right:8,width:7,height:7,background:"#dc2626",borderRadius:"50%"}}/>}
           </button>
           <button onClick={()=>setView("novidades")} style={{flex:1,padding:"10px",background:"#141414",border:"1px solid #262626",borderRadius:12,color:"white",fontSize:13,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6,position:"relative"}}>
-            📣 Novidades
+            {APITO_GRUPOS.includes(Number(gameInfo?.group_id))?"📰 Jornal da semana":"📣 Novidades"}
             {temNovidadeNaoLida(currentUser.id)&&<span style={{position:"absolute",top:4,right:8,width:7,height:7,background:"#dc2626",borderRadius:"50%"}}/>}
           </button>
         </div>

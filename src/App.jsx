@@ -2489,6 +2489,15 @@ async function buildGameCardImage({historyGame, gameInfo, effectiveDate, piggyba
   y+=130;
 
   // equipas
+  // Jogos antigos não guardaram as equipas: mostra quem jogou, em duas colunas.
+  if(!A.length&&!B.length&&todos.length){
+    x.strokeStyle=line; x.beginPath(); x.moveTo(90,y); x.lineTo(W-90,y); x.stroke(); y+=52;
+    const ls=[...todos].sort((a,b)=>(b.gr?1:0)-(a.gr?1:0)||String(a.player_name).localeCompare(String(b.player_name)));
+    x.textAlign="left"; x.fillStyle=gray; x.font=`700 22px ${SANS}`; x.fillText("QUEM JOGOU",110,y);
+    const meio=Math.ceil(ls.length/2);
+    ls.slice(0,16).forEach((p,i)=>{ const cx=i<meio?110:W/2+30, row=i<meio?i:i-meio; x.fillStyle=white; x.font=`500 30px ${SANS}`; x.fillText(`${p.gr?"🧤 ":""}${p.player_name}${p.player_name===historyGame.mvp_name?" ⭐":""}${p.conv?" (c)":""}`,cx,y+50+row*44); });
+    x.textAlign="center";
+  }
   if(A.length||B.length){
     x.strokeStyle=line; x.beginPath(); x.moveTo(90,y); x.lineTo(W-90,y); x.stroke(); y+=52;
     const col=(ls,t,cx)=>{

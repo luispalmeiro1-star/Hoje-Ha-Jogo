@@ -1575,7 +1575,16 @@ export default function App() {
     const fb=new Date(now); fb.setDate(now.getDate()+7);
     return toDateStr(fb);
   };
-  const resetGame = async(winnerTeam, isAuto=false)=>{
+  // Trinco: dois toques seguidos em "Fechar jogo" corriam o fecho duas vezes em
+  // paralelo (a verificação abaixo só vê o histórico, que é gravado no fim) e
+  // duplicavam presenças, dívidas e histórico — aconteceu a 02/12.
+  const fechoEmCurso = useRef(false);
+  const resetGame = async(...args)=>{
+    if(fechoEmCurso.current) return;
+    fechoEmCurso.current=true;
+    try{ return await resetGameInner(...args); } finally{ fechoEmCurso.current=false; }
+  };
+  const resetGameInner = async(winnerTeam, isAuto=false)=>{
     const gameCost=gameInfo.cost_per_player||COST;
     const gid=activeGroupId||groupIdRef.current||null;
     if(!gid){ showToast("Erro: grupo não identificado","err"); return; }

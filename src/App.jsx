@@ -695,6 +695,27 @@ export default function App() {
   // que o estado, e usa-se este (não "players") sempre que se calcula a
   // lista a passar a reassignAllTeams.
   const playersRef = useRef([]);
+  // Atualizações sem "refresh": a app fica aberta dias no telemóvel com a
+  // versão antiga. Ao voltar à app (e de 30 em 30 min) vemos se o site já tem
+  // outra versão; ao voltar, recarrega sozinha; com a app em uso, mostra um aviso.
+  const [haVersaoNova,setHaVersaoNova]=useState(false);
+  useEffect(()=>{
+    const atual=document.querySelector('script[type="module"][src*="/assets/"]')?.getAttribute("src");
+    if(!atual) return;
+    let aVer=false;
+    const verificar=async(aoVoltar)=>{
+      if(aVer) return; aVer=true;
+      try{
+        const html=await (await fetch("/?v="+Date.now(),{cache:"no-store"})).text();
+        const m=html.match(/<script[^>]+type="module"[^>]+src="([^"]*\/assets\/[^"]+)"/);
+        if(m&&m[1]!==atual){ if(aoVoltar) location.reload(); else setHaVersaoNova(true); }
+      }catch{} finally{ aVer=false; }
+    };
+    const onVis=()=>{ if(document.visibilityState==="visible") verificar(true); };
+    document.addEventListener("visibilitychange",onVis);
+    const t=setInterval(()=>verificar(false),30*60*1000);
+    return ()=>{ document.removeEventListener("visibilitychange",onVis); clearInterval(t); };
+  },[]);
   // Links "wa.me/?text=..." (sem número) abriam a app WhatsApp que o telemóvel
   // escolhe — por vezes o WhatsApp Business. Onde o telemóvel tem o menu de
   // partilhar, usamo-lo: a pessoa escolhe o WhatsApp certo ou outra app.
@@ -1826,6 +1847,7 @@ export default function App() {
       {view==="financas" && liveUser && <><FinancasView {...shared} player={liveUser} isAdmin={!!liveUser.is_admin} onPayDebt={payDebt} onAddDebt={addDebt} onSendPush={sendPushNotification} showToast={showToast} mbwayNumber={mbwayNumber} effectiveCost={gameInfo.cost_per_player||COST} piggybank={piggybank} groupId={activeGroupId} onBack={()=>setView(liveUser.is_admin?"admin":"player")}/><div style={{height:76}}/><BottomNav view="financas" setView={setView} isAdmin={!!liveUser.is_admin} hasDebts={liveUser.is_admin?debts.length>0:debts.some(d=>d.player_id===liveUser.id)} unreadChat={false} showToast={showToast}/></>}
       {view==="stats"   && liveUser && <><StatsView   {...shared} player={liveUser} onBack={()=>setView(liveUser.is_admin?"admin":"player")} piggybank={piggybank} effectiveCost={gameInfo.cost_per_player||COST} groupId={activeGroupId}/><div style={{height:76}}/><BottomNav view="stats" setView={setView} isAdmin={!!liveUser.is_admin} hasDebts={liveUser.is_admin?debts.length>0:debts.some(d=>d.player_id===liveUser.id)} unreadChat={false} showToast={showToast}/></>}
       {view==="zona"    && liveUser && <ZonaView player={liveUser} players={players} onBack={()=>setView(liveUser.is_admin?"admin":"player")} showToast={showToast}/>}
+      {haVersaoNova&&<button onClick={()=>location.reload()} style={{position:"fixed",top:"calc(env(safe-area-inset-top) + 10px)",left:"50%",transform:"translateX(-50%)",zIndex:300,background:"#d4af37",color:"#0a0b08",border:"none",borderRadius:20,padding:"9px 16px",fontWeight:800,fontSize:13,boxShadow:"0 4px 14px rgba(0,0,0,.5)",cursor:"pointer"}}>✨ Há uma versão nova · Atualizar</button>}
       {view==="novidades" && liveUser && <NovidadesView player={liveUser} groupId={activeGroupId} onBack={()=>setView(liveUser.is_admin?"admin":"player")}/>}
       {view==="profile" && liveUser && <ProfileView {...shared} player={liveUser} activeGroupId={activeGroupId} onUpdateProfile={(name,pw,color,phone)=>updateProfile(liveUser.id,name,pw,color,phone)} onBack={()=>setView(liveUser.is_admin?"admin":"player")} onLogout={handleLogout} onSwitchAccount={switchAccount} onMudarGrupo={handleMudarGrupo} onEntrarCodigo={()=>setView("entrar-convite")} showToast={showToast}/>}
       {view==="admin" && liveUser && activeGroupId && primeirosPassos===String(activeGroupId) && <PrimeirosPassos groupId={activeGroupId} playerId={liveUser.id} gameInfo={gameInfo} showToast={showToast} onDone={async()=>{ try{localStorage.removeItem("hhb_primeiros_passos");}catch(e){} setPrimeirosPassos(null); if(!liveUser.onboarding_seen) await markOnboardingSeen(liveUser.id); await reloadAll(activeGroupId); }}/>}

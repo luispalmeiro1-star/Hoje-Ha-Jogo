@@ -5508,11 +5508,12 @@ function ApitoFinal({groupId,isAdmin=false}){
   );
   const {titulo,sub}=manchetesApito(d);
   const escrever=async()=>{
-    if(!notas.trim()){ setErro("Escreve umas notas sobre o jogo."); return; }
+    if(!notas.trim()){ setErro("Escreve a crónica do jogo."); return; }
     setAEscrever(true); setErro("");
-    const{data,error}=await supabase.functions.invoke("apito-cronica",{body:{history_id:d.id,notas:notas.trim(),resultado:res.trim()}});
+    // Sem IA por agora: o texto escrito vai para a capa tal como está.
+    const{error}=await supabase.from("game_history").update({description:notas.trim(),resultado:res.trim()||null,notas_cronica:notas.trim()}).eq("id",d.id);
     setAEscrever(false);
-    if(error||data?.error){ setErro(data?.error||"Não foi possível escrever a crónica. Tenta outra vez."); return; }
+    if(error){ setErro("Não foi possível guardar. Tenta outra vez."); return; }
     setEditar(false); recarregar();
   };
   const partilhar=async()=>{
@@ -5552,13 +5553,13 @@ function ApitoFinal({groupId,isAdmin=false}){
       </div>}
       {d.proximo&&<><div style={{...dupla,marginTop:8}}/><div style={{paddingTop:5,textAlign:"center",fontWeight:700,fontSize:13}}>Próximo jogo: {d.proximo}</div></>}
       <button onClick={partilhar} disabled={aGerar} style={{...btn,marginTop:12,border:"none",background:T,color:APITO_PAPEL}}>{aGerar?"A preparar...":"📰 Partilhar a capa"}</button>
-      {isAdmin&&!editar&&<button onClick={()=>{setRes(d.resultado);setNotas(d.notas);setErro("");setEditar(true);}} style={{...btn,marginTop:8,border:`1px solid ${T}`,background:"transparent",color:T}}>✍️ Escrever a crónica com IA</button>}
+      {isAdmin&&!editar&&<button onClick={()=>{setRes(d.resultado);setNotas(d.cronica||d.notas);setErro("");setEditar(true);}} style={{...btn,marginTop:8,border:`1px solid ${T}`,background:"transparent",color:T}}>✍️ Escrever a crónica</button>}
       {isAdmin&&editar&&<div style={{marginTop:10,display:"grid",gap:8}}>
         <input value={res} onChange={e=>setRes(e.target.value)} placeholder="Resultado (ex: 6-0)" style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY}}/>
-        <textarea value={notas} onChange={e=>setNotas(e.target.value)} rows={5} placeholder="O que aconteceu? Ex: o Giro na baliza fez a diferença, o Vítor marcou muitos golos..." style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY}}/>
+        <textarea value={notas} onChange={e=>setNotas(e.target.value)} rows={5} placeholder="A crónica do jogo..." style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY}}/>
         {erro&&<div style={{color:APITO_VERMELHO,fontSize:13}}>{erro}</div>}
         <div style={{display:"flex",gap:8}}><button onClick={()=>setEditar(false)} style={{...btn,flex:1,border:`1px solid ${T}`,background:"transparent",color:T}}>Cancelar</button>
-        <button onClick={escrever} disabled={aEscrever} style={{...btn,flex:1,border:"none",background:T,color:APITO_PAPEL}}>{aEscrever?"A escrever...":"✨ Escrever"}</button></div>
+        <button onClick={escrever} disabled={aEscrever} style={{...btn,flex:1,border:"none",background:T,color:APITO_PAPEL}}>{aEscrever?"A guardar...":"Guardar"}</button></div>
       </div>}
     </div></>
   );

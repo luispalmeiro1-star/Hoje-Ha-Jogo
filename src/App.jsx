@@ -5370,7 +5370,10 @@ function manchetesApito(d){
   const titulo = v==="A"||v==="B"
     ? escolher([`EQUIPA ${v} VENCE E CONVENCE`,`NOITE DE GALA PARA A EQUIPA ${v}`,`A EQUIPA ${v} NÃO PERDOOU`,`EQUIPA ${v} SAI DE CABEÇA ERGUIDA`,`VITÓRIA COM SELO DA EQUIPA ${v}`],seed)
     : escolher(["NINGUÉM QUIS PERDER","EMPATE QUE SOUBE A POUCO","TUDO IGUAL NO PAVILHÃO"],seed);
-  const sub = d.mvp
+  const mvpPerdeu = d.mvp && d.mvpEquipa && (v==="A"||v==="B") && d.mvpEquipa!==v;
+  const sub = mvpPerdeu
+    ? escolher([`MVP do lado dos vencidos: ninguém percebeu, todos votaram em ${d.mvp}`,`Perdeu o jogo, ganhou o prémio: ${d.mvp} é o MVP`,`Ironia da noite: ${d.mvp}, da equipa derrotada, leva o MVP`],seed+1)
+    : d.mvp
     ? escolher([`${d.mvp} eleito o melhor em campo pelos colegas`,`${d.mvp} foi o homem do jogo`,`Os votos não deixam dúvidas: ${d.mvp} brilhou`],seed+1)
     : "A votação para o MVP ainda está aberta";
   return {titulo,sub};
@@ -5392,7 +5395,7 @@ function useApitoFinal(groupId){
       const sequencia=[...(pls||[])].sort((a,b)=>(b.current_streak||0)-(a.current_streak||0))[0];
       const{data:gi}=await supabase.from("game_info").select("date,time").eq("group_id",groupId).maybeSingle();
       if(!vivo) return;
-      setD({data:jogo.date,vencedor:jogo.winner_team,mvp:jogo.mvp_name,jogadores:jogo.players_count,
+      setD({data:jogo.date,vencedor:jogo.winner_team,mvp:jogo.mvp_name,mvpEquipa:(att||[]).find(a=>a.player_name===jogo.mvp_name)?.team||null,jogadores:jogo.players_count,
         equipaA:(att||[]).filter(a=>a.team==="A").map(a=>a.player_name),equipaB:(att||[]).filter(a=>a.team==="B").map(a=>a.player_name),
         estreias,sequencia:sequencia&&(sequencia.current_streak||0)>=3?{nome:sequencia.name,n:sequencia.current_streak}:null,
         proximo:gi?.date?`${formatDisplayDate(gi.date)}${gi.time?`, ${gi.time}`:""}`:null});

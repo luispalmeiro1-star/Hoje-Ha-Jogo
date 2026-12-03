@@ -1647,7 +1647,7 @@ export default function App() {
     const votes=mvpVotes.filter(v=>v.game_date===gameInfo.date);
     let mvpName=null;
     if(votes.length>0){ const counts={}; votes.forEach(v=>{counts[v.voted_for_id]=(counts[v.voted_for_id]||0)+1;}); const topId=Object.keys(counts).sort((a,b)=>counts[b]-counts[a])[0]; mvpName=freshPlayers.find(p=>p.id===Number(topId))?.name||null; }
-    if(collected>0||freshConfirmed.length>0) await supabase.from("game_history").insert({date:gameInfo.date,players_count:freshConfirmed.length,collected,cost_per_player:gameCost,winner_team:isAuto?null:winnerTeam||null,mvp_name:mvpName,group_id:gid,treasurer_name:treasurerName||null});
+    if(collected>0||freshConfirmed.length>0) await supabase.from("game_history").insert({convidados:freshConfirmed.filter(p=>p.is_guest).map(p=>({nome:p.name,equipa:p.team||null})),date:gameInfo.date,players_count:freshConfirmed.length,collected,cost_per_player:gameCost,winner_team:isAuto?null:winnerTeam||null,mvp_name:mvpName,group_id:gid,treasurer_name:treasurerName||null});
     // Remover TODOS os convidados do grupo, não só os que jogaram. Os que
     // ficaram na lista de espera não eram apagados e ficavam lá para sempre —
     // e como o link de vaga aberta só aceita 10 convidados de cada vez, ao fim
@@ -5385,7 +5385,7 @@ function useApitoFinal(groupId){
     if(!groupId||!APITO_GRUPOS.includes(Number(groupId))) return;
     let vivo=true;
     (async()=>{
-      const{data:h}=await supabase.from("game_history").select("id,date,winner_team,mvp_name,players_count,resultado,description,manchete,notas_cronica,mvp_finalized,closed_at").eq("group_id",groupId).gt("players_count",0).order("date",{ascending:false}).limit(1);
+      const{data:h}=await supabase.from("game_history").select("id,date,winner_team,mvp_name,players_count,resultado,description,manchete,notas_cronica,mvp_finalized,closed_at,convidados").eq("group_id",groupId).gt("players_count",0).order("date",{ascending:false}).limit(1);
       const jogo=h?.[0]; if(!jogo) return;
       const{data:att}=await supabase.from("game_attendance").select("player_id,player_name,team,game_date").eq("group_id",groupId).eq("game_date",jogo.date);
       const ids=[...new Set((att||[]).map(a=>a.player_id))];
@@ -5397,7 +5397,7 @@ function useApitoFinal(groupId){
       const{data:gi}=await supabase.from("game_info").select("date,time").eq("group_id",groupId).maybeSingle();
       if(!vivo) return;
       setD({pronto:!!jogo.mvp_finalized,sai:jogo.closed_at?new Date(new Date(jogo.closed_at).getTime()+12*3600e3+20*60e3):null,manchete:jogo.manchete||"",notas:jogo.notas_cronica||"",id:jogo.id,resultado:jogo.resultado||"",cronica:jogo.description||"",data:jogo.date,vencedor:jogo.winner_team,mvp:jogo.mvp_name,mvpEquipa:(att||[]).find(a=>a.player_name===jogo.mvp_name)?.team||null,jogadores:jogo.players_count,
-        equipaA:(att||[]).filter(a=>a.team==="A").map(a=>a.player_name),equipaB:(att||[]).filter(a=>a.team==="B").map(a=>a.player_name),
+        equipaA:[...(att||[]).filter(a=>a.team==="A").map(a=>a.player_name),...(jogo.convidados||[]).filter(c=>c.equipa==="A").map(c=>c.nome)],equipaB:[...(att||[]).filter(a=>a.team==="B").map(a=>a.player_name),...(jogo.convidados||[]).filter(c=>c.equipa==="B").map(c=>c.nome)],
         estreias,sequencia:sequencia&&(sequencia.current_streak||0)>=3?{nome:sequencia.name,n:sequencia.current_streak}:null,
         proximo:gi?.date?`${formatDisplayDate(gi.date)}${gi.time?`, ${gi.time}`:""}`:null});
     })().catch(()=>{});
@@ -6714,8 +6714,9 @@ function HistoricoCard({h, groupId, sportType="futsal", showToast, reloadAll, ga
   const loadJogadores = async() => {
     if(jogadores.length>0){ setOpen(v=>!v); return; }
     setLoadingJogadores(true);
-    const{data}=await supabase.from("game_attendance").select("player_name").eq("game_date",h.date).eq("group_id",groupId).order("player_name");
-    setJogadores(data||[]);
+    const{data}=await supabase.from("game_attendance").select("player_name,team").eq("game_date",h.date).eq("group_id",groupId).order("player_name");
+    const conv=(Array.isArray(h.convidados)?h.convidados:[]).map(c=>({player_name:`${c.nome} (convidado)`,team:c.equipa||null}));
+    setJogadores([...(data||[]),...conv]);
     setLoadingJogadores(false);
     setOpen(true);
   };
@@ -6771,9 +6772,15 @@ function HistoricoCard({h, groupId, sportType="futsal", showToast, reloadAll, ga
       {/* Lista de jogadores */}
       {open&&jogadores.length>0&&(
         <div style={{borderTop:"1px solid #262626",padding:"10px 16px",display:"flex",flexWrap:"wrap",gap:6}}>
-          {jogadores.map((j,i)=>(
-            <span key={i} style={{background:"#1a2e1a",border:"1px solid #262626",borderRadius:20,padding:"4px 10px",fontSize:12,color:"#4ade80",fontWeight:600}}>{j.player_name}</span>
-          ))}
+          {(()=>{
+            const chip=(j,i)=><span key={i} style={{background:"#1a2e1a",border:"1px solid #262626",borderRadius:20,padding:"4px 10px",fontSize:12,color:"#4ade80",fontWeight:600}}>{j.player_name}</span>;
+            const temEquipas=jogadores.some(j=>j.team==="A"||j.team==="B");
+            if(!temEquipas) return jogadores.map(chip);
+            return [["A","Equipa A"],["B","Equipa B"],[null,"Sem equipa"]].map(([t,label])=>{
+              const ls=jogadores.filter(j=>(j.team||null)===t); if(!ls.length) return null;
+              return <div key={label} style={{width:"100%"}}><div style={{fontSize:11,color:"#aab3a3",fontWeight:800,letterSpacing:1,margin:"4px 0"}}>{label.toUpperCase()}{h.winner_team===t?" 🏆":""}</div><div style={{display:"flex",flexWrap:"wrap",gap:6}}>{ls.map(chip)}</div></div>;
+            });
+          })()}
         </div>
       )}
     </div>

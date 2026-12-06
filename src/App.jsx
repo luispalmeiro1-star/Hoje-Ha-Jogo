@@ -1515,7 +1515,7 @@ export default function App() {
     if(!isFull&&podeAjustarEquipas()) await reassignAllTeams([...playersRef.current,inserted]);
     showToast(isFull?`${guestName} na lista de espera ⏳`:`${guestName} adicionado! 🎉`);
   };
-  const removeGuest    = async(id)=>{ const era=players.find(p=>p.id===id); await supabase.from("player_groups").delete().eq("player_id",id); await supabase.from("players").delete().eq("id",id); applyPlayers(prev=>prev.filter(p=>p.id!==id)); if(podeAjustarEquipas()) await reassignAllTeams(playersRef.current); if(era?.status==="in") await promoverFilaEspera(activeGroupId); showToast("Convidado removido"); };
+  const removeGuest    = async(id)=>{ const era=players.find(p=>p.id===id); const{error:errRem}=await supabase.from("player_groups").delete().eq("player_id",id); if(errRem){ showToast("Não foi possível remover o convidado","err"); return; } await supabase.from("players").delete().eq("id",id); applyPlayers(prev=>prev.filter(p=>p.id!==id)); if(podeAjustarEquipas()) await reassignAllTeams(playersRef.current); if(era?.status==="in") await promoverFilaEspera(activeGroupId); showToast("Convidado removido"); };
   togglePaidRef.current=(...a)=>togglePaid(...a);
   const togglePaid     = async(id,forcar=null)=>{
     const p=playersRef.current.find(pl=>pl.id===id)||players.find(pl=>pl.id===id);

@@ -3010,15 +3010,6 @@ function FieldHeader({gameInfo,cdStr,confirmed,notYet,naoVao,waiting,viewingDate
 }
 
 // ── LANDING FEATURE ICONS ──────────────────────────────────────────────────────
-const landingIconProps = {viewBox:"0 0 24 24", width:22, height:22, fill:"none", stroke:"#d4af37", strokeWidth:1.6};
-const LandingIcons = {
-  presencas: <svg {...landingIconProps}><path d="M20 6 9 17l-5-5" strokeLinecap="round" strokeLinejoin="round"/></svg>,
-  pagamentos: <svg {...landingIconProps}><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M6 15h4" strokeLinecap="round"/></svg>,
-  stats: <svg {...landingIconProps}><path d="M4 20V11M12 20V4M20 20v-7" strokeLinecap="round"/></svg>,
-  mealheiro: <svg {...landingIconProps}><path d="M4 10h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3" strokeLinecap="round"/></svg>,
-  equipas: <svg {...landingIconProps}><circle cx="9" cy="8" r="3"/><circle cx="17" cy="8" r="3"/><path d="M3 20c0-3 2.5-5 6-5s6 2 6 5M14 15c3 0 5.5 2 5.5 5" strokeLinecap="round"/></svg>,
-  mvp: <svg {...landingIconProps}><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/></svg>,
-};
 
 // A data no telemóvel da landing estava escrita à mão ("5 de Agosto"). Em
 // Setembro, a primeira coisa que um visitante via era uma data do verão
@@ -3153,24 +3144,22 @@ function LandingView({setView}) {
           </div>
         </div>
 
-        {/* Funcionalidades */}
-        <div style={{padding:"34px 24px",borderTop:"1px solid #262626"}}>
-          <div style={{fontFamily:"'Bebas Neue',cursive",fontSize:12,letterSpacing:4,color:"#aab3a3",textAlign:"center",marginBottom:22}}>FUNCIONALIDADES</div>
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10,maxWidth:400,margin:"0 auto"}}>
-            {[
-              {icon:LandingIcons.presencas,label:"A lista faz-se sozinha"},
-              {icon:LandingIcons.pagamentos,label:"Ninguém anda a cobrar"},
-              {icon:LandingIcons.stats,label:"Sabes quem falta mais"},
-              {icon:LandingIcons.mealheiro,label:"As contas sempre à vista"},
-              {icon:LandingIcons.equipas,label:"Sorteadas em segundos"},
-              {icon:LandingIcons.mvp,label:"O grupo vota o MVP"},
-            ].map((f,i)=>(
-              <div key={i} style={{textAlign:"center",padding:"18px 8px",background:"#141414",border:"1px solid #262626",borderRadius:14}}>
-                <div style={{marginBottom:10,display:"flex",justifyContent:"center"}}>{f.icon}</div>
-                <div style={{fontFamily:"'Bebas Neue',cursive",fontSize:14,color:"white",letterSpacing:0.3,lineHeight:1.15}}>{f.label}</div>
-              </div>
-            ))}
-          </div>
+        {/* Funcionalidades — mostradas com ecrãs reais da app (nomes fictícios),
+            em vez de seis cartões iguais com ícone e frase. */}
+        <div style={{padding:"34px 22px 8px",borderTop:"1px solid #262626"}}>
+          {[
+            {img:"/landing/resumo.webp",w:720,h:900,titulo:"O resumo vai direto para o grupo",texto:"Resultado, MVP, equipas e mealheiro numa imagem pronta para o WhatsApp."},
+            {img:"/landing/historico.webp",w:724,h:816,titulo:"Cada jogo fica registado",texto:"Quem jogou, em que equipa, quem foi à baliza e quem levou o MVP."},
+          ].map((b,i)=>(
+            <section key={i} style={{maxWidth:400,margin:"0 auto 34px"}}>
+              <h2 style={{fontFamily:"'Bebas Neue',cursive",fontWeight:400,fontSize:30,lineHeight:1,color:"white",margin:"0 0 6px",letterSpacing:0.5}}>{b.titulo}</h2>
+              <p style={{color:"#aab3a3",fontSize:13.5,lineHeight:1.5,margin:"0 0 16px"}}>{b.texto}</p>
+              <img src={b.img} width={b.w} height={b.h} loading="lazy" alt={b.titulo} style={{width:"100%",height:"auto",display:"block",borderRadius:16,border:"1px solid #262626",boxShadow:"0 18px 40px -18px rgba(0,0,0,.8)"}}/>
+            </section>
+          ))}
+          <p style={{maxWidth:400,margin:"0 auto 26px",color:"#aab3a3",fontSize:13,lineHeight:1.7,textAlign:"center"}}>
+            E ainda: <b style={{color:"#e9eadf"}}>lista de espera</b>, <b style={{color:"#e9eadf"}}>convidados</b>, <b style={{color:"#e9eadf"}}>pagamentos</b>, <b style={{color:"#e9eadf"}}>equipas sorteadas</b> e <b style={{color:"#e9eadf"}}>estatísticas</b> de cada jogador.
+          </p>
         </div>
 
         {/* Como funciona */}

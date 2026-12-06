@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "NODE_PATH=$(npm root -g) node tests/e2e.cjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.39.0",

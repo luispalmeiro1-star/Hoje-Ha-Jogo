@@ -3969,11 +3969,11 @@ function EntrarConviteView({setView, showToast, currentUser=null, onGrupoAdicion
       return;
     }
     // Quem tem o convite entra logo (06/12): o convite já é a autorização.
-    const{error:errEntrar}=await supabase.rpc("entrar_no_grupo",{p_code:group.invite_code||code});
+    const{data:estado,error:errEntrar}=await supabase.rpc("entrar_no_grupo",{p_code:group.invite_code||code});
     if(errEntrar){ showToast(errEntrar.message||"Não foi possível entrar no grupo","err"); setLoading(false); return; }
     linkOneSignal(p.id);
     marcarPasso("entrou_no_grupo");
-    localStorage.setItem("hhb_session",JSON.stringify({playerId:p.id,groupId:group.id}));
+    localStorage.setItem("hhb_session",JSON.stringify(estado==="active"?{playerId:p.id,groupId:group.id}:{playerId:p.id}));
     window.location.reload();
   };
 
@@ -3991,12 +3991,12 @@ function EntrarConviteView({setView, showToast, currentUser=null, onGrupoAdicion
     const inserted=regResult.player;
     marcarPasso("conta_criada");
     await establishSession(regResult.session);
-    const{error:errEntrar}=await supabase.rpc("entrar_no_grupo",{p_code:group.invite_code||code});
+    const{data:estado,error:errEntrar}=await supabase.rpc("entrar_no_grupo",{p_code:group.invite_code||code});
     if(errEntrar){ showToast(errEntrar.message||"Conta criada, mas não foi possível entrar no grupo","err"); setLoading(false); return; }
     linkOneSignal(inserted.id);
     marcarPasso("entrou_no_grupo");
-    showToast(`Bem-vindo! O teu utilizador é ${user} 🎉`);
-    localStorage.setItem("hhb_session",JSON.stringify({playerId:inserted.id,groupId:group.id}));
+    showToast(estado==="active"?`Bem-vindo! O teu utilizador é ${user} 🎉`:`Conta criada (utilizador: ${user}). Pedido enviado ao admin.`);
+    localStorage.setItem("hhb_session",JSON.stringify(estado==="active"?{playerId:inserted.id,groupId:group.id}:{playerId:inserted.id}));
     await new Promise(r=>setTimeout(r,1800));
     window.location.reload();
   };
@@ -4057,11 +4057,11 @@ function EntrarConviteView({setView, showToast, currentUser=null, onGrupoAdicion
                 else setView("landing");
                 return;
               }
-              const{error}=await supabase.rpc("entrar_no_grupo",{p_code:group.invite_code||code});
+              const{data:estado,error}=await supabase.rpc("entrar_no_grupo",{p_code:group.invite_code||code});
               if(error){ showToast(error.message||"Não foi possível entrar no grupo","err"); setLoading(false); return; }
               linkOneSignal(currentUser.id, group.id);
               marcarPasso("entrou_no_grupo");
-              showToast(`Entraste em ${group.name}! 🎉`);
+              showToast(estado==="active"?`Entraste em ${group.name}! 🎉`:"Pedido enviado! O admin vai aceitar em breve.");
               await new Promise(r=>setTimeout(r,600));
               setLoading(false);
               if(onGrupoAdicionado) onGrupoAdicionado();
@@ -5851,6 +5851,7 @@ function AdminView({gameInfo,cdStr,confirmed,waiting,notYet,naoVao=[],guests,spo
   const [editRent,setEditRent]=useState(rentPerGame);
   useEffect(()=>{ setEditRent(rentPerGame); },[rentPerGame]);
   const [editAutoReassign,setEditAutoReassign]=useState(autoReassignTeams);
+  const [editFechado,setEditFechado]=useState(false); // grupo fechado: o admin aprova cada entrada
   useEffect(()=>{ setEditAutoReassign(autoReassignTeams); },[autoReassignTeams]);
   const [editTeamConfig,setEditTeamConfig]=useState(teamConfig);
   useEffect(()=>{ setEditTeamConfig(teamConfig); },[teamConfig]);
@@ -5897,7 +5898,7 @@ function AdminView({gameInfo,cdStr,confirmed,waiting,notYet,naoVao=[],guests,spo
   // Buscar código do grupo
   useEffect(()=>{
     if(!currentUser?.group_id) return;
-    supabase.from("groups").select("invite_code,mbway_number,max_players,guest_release_minutes").eq("id",groupId||currentUser.group_id).maybeSingle().then(({data})=>{ if(data){ setInviteCode(data.invite_code); setMbwayNumber(data.mbway_number||""); setEditMaxPlayers(data.max_players||12); setEditGuestHours((data.guest_release_minutes??1890)/60); } });
+    supabase.from("groups").select("invite_code,mbway_number,max_players,guest_release_minutes,aprovar_entradas").eq("id",groupId||currentUser.group_id).maybeSingle().then(({data})=>{ if(data){ setInviteCode(data.invite_code); setEditFechado(!!data.aprovar_entradas); setMbwayNumber(data.mbway_number||""); setEditMaxPlayers(data.max_players||12); setEditGuestHours((data.guest_release_minutes??1890)/60); } });
   },[currentUser?.group_id]);
 
 
@@ -6323,6 +6324,13 @@ function AdminView({gameInfo,cdStr,confirmed,waiting,notYet,naoVao=[],guests,spo
               <input className="text-input" type="number" min="0" max="1000" step="0.5" style={{maxWidth:110}} value={editGuestHours} onChange={e=>{setEditGuestHours(e.target.value);setEditedFormato(true);}}/>
               <span style={{fontSize:12,color:"#aab3a3"}}>{Number(editGuestHours)>=500?"horas · convidados entram logo se houver vaga":"horas antes do jogo"}</span>
             </div>
+            <label className="field-label">🔒 Entrada no grupo</label>
+            <p style={{fontSize:11,color:"#aab3a3",marginBottom:8}}>{editFechado?"Quem recebe o link pede para entrar e tu aceitas ou recusas.":"Quem recebe o link entra logo. Recebes um aviso sempre que alguém entra."}</p>
+            <div style={{display:"flex",gap:8,marginBottom:12}}>
+              {[{v:false,l:"Aberto"},{v:true,l:"Fechado"}].map(({v,l})=>(
+                <button key={l} onClick={()=>{setEditFechado(v);setEditedFormato(true);}} style={{flex:1,padding:"10px",borderRadius:10,border:`2px solid ${editFechado===v?"#ffffff":"#262626"}`,background:editFechado===v?"#262626":"#141414",color:editFechado===v?"#ffffff":"#aab3a3",fontWeight:800,fontSize:13,cursor:"pointer"}}>{l}</button>
+              ))}
+            </div>
             <label className="field-label">🎲 Recolocação automática de equipas</label>
             <p style={{fontSize:11,color:"#aab3a3",marginBottom:8}}>Quando ligado, as equipas reorganizam-se sozinhas sempre que alguém confirma/cancela presença. Desliga se preferires ajustar as equipas só à mão.</p>
             <div style={{display:"flex",gap:8,marginBottom:12}}>
@@ -6349,7 +6357,7 @@ function AdminView({gameInfo,cdStr,confirmed,waiting,notYet,naoVao=[],guests,spo
             })}
             <button className={`btn-save ${editedFormato?"btn-save-active":""}`} disabled={!editedFormato} onClick={async()=>{
               if(groupId||currentUser?.group_id){
-                const{error}=await supabase.from("groups").update({max_players:editMaxPlayers||12,guest_release_minutes:Math.round(Math.min(1000,Math.max(0,Number(editGuestHours)||0))*60),sport_type:editSportType,auto_reassign_teams:editAutoReassign,team_config:editTeamConfig}).eq("id",groupId||currentUser.group_id);
+                const{error}=await supabase.from("groups").update({max_players:editMaxPlayers||12,guest_release_minutes:Math.round(Math.min(1000,Math.max(0,Number(editGuestHours)||0))*60),sport_type:editSportType,auto_reassign_teams:editAutoReassign,team_config:editTeamConfig,aprovar_entradas:editFechado}).eq("id",groupId||currentUser.group_id);
                 if(error){ showToast("Não foi possível guardar. Tenta outra vez.","err"); return; }
                 // Subir o limite abre lugares: quem estava em espera passa a
                 // entrar (por ordem de chegada). Sem isto ficava preso na fila

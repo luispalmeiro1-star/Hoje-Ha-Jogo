@@ -81,6 +81,14 @@ async function testeFluxo(browser) {
     const eu = await api(pg, `/rest/v1/player_groups?select=status,is_admin&group_id=eq.${gid}&is_admin=eq.true`);
     ok("Admin fica confirmado ao tocar em VOU", eu?.[0]?.status === "in", JSON.stringify(eu));
 
+    // Gerir: a opção de grupo aberto/fechado existe (e o grupo novo está aberto)
+    await pg.getByText("⚙️ Gerir").first().click(); await esperar(800);
+    await pg.getByText("Formato e equipas").first().click(); await esperar(800);
+    const opcao = pg.getByText("🔒 Entrada no grupo").first();
+    ok("Gerir mostra a opção Aberto/Fechado", await opcao.count() > 0);
+    if (process.env.SHOT && await opcao.count()) { await opcao.scrollIntoViewIfNeeded(); await esperar(300); await pg.screenshot({ path: process.env.SHOT }); }
+    await pg.getByText("⚽ Jogo").first().click().catch(() => {}); await esperar(800);
+
     // Um jogador novo entra pelo link de convite: sem esperar pelo admin e só com nome + password.
     const inv = await api(pg, `/rest/v1/groups?select=invite_code&id=eq.${gid}`);
     const codigo = inv?.[0]?.invite_code;

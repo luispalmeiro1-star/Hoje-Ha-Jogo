@@ -1857,7 +1857,6 @@ export default function App() {
       {view==="chat"    && liveUser && <ChatView    {...shared} player={liveUser} onSendMessage={t=>sendMessage(t,liveUser.id,liveUser.name)} onDeleteMessage={deleteMessage} onBack={()=>setView(liveUser.is_admin?"admin":"player")}/>}
       {view==="financas" && liveUser && <><FinancasView {...shared} player={liveUser} isAdmin={!!liveUser.is_admin} onPayDebt={payDebt} onAddDebt={addDebt} onSendPush={sendPushNotification} showToast={showToast} mbwayNumber={mbwayNumber} effectiveCost={gameInfo.cost_per_player||COST} piggybank={piggybank} groupId={activeGroupId} onBack={()=>setView(liveUser.is_admin?"admin":"player")}/><div style={{height:76}}/><BottomNav view="financas" setView={setView} isAdmin={!!liveUser.is_admin} hasDebts={liveUser.is_admin?debts.length>0:debts.some(d=>d.player_id===liveUser.id)} unreadChat={false} showToast={showToast}/></>}
       {view==="stats"   && liveUser && <><StatsView   {...shared} player={liveUser} onBack={()=>setView(liveUser.is_admin?"admin":"player")} piggybank={piggybank} effectiveCost={gameInfo.cost_per_player||COST} groupId={activeGroupId}/><div style={{height:76}}/><BottomNav view="stats" setView={setView} isAdmin={!!liveUser.is_admin} hasDebts={liveUser.is_admin?debts.length>0:debts.some(d=>d.player_id===liveUser.id)} unreadChat={false} showToast={showToast}/></>}
-      {view==="zona"    && liveUser && <ZonaView player={liveUser} players={players} onBack={()=>setView(liveUser.is_admin?"admin":"player")} showToast={showToast}/>}
       {haVersaoNova&&<button onClick={async()=>{ navigator.serviceWorker?.addEventListener?.("controllerchange",()=>location.reload()); const reg=await navigator.serviceWorker?.getRegistration?.(); await reg?.update?.().catch(()=>{}); if(reg?.waiting) reg.waiting.postMessage({type:"SKIP_WAITING"}); setTimeout(()=>location.reload(),6000); }} style={{position:"fixed",top:"calc(env(safe-area-inset-top) + 10px)",left:"50%",transform:"translateX(-50%)",zIndex:300,background:"#d4af37",color:"#0a0b08",border:"none",borderRadius:20,padding:"9px 16px",fontWeight:800,fontSize:13,boxShadow:"0 4px 14px rgba(0,0,0,.5)",cursor:"pointer"}}>✨ Há uma versão nova · Atualizar</button>}
       {view==="novidades" && liveUser && <NovidadesView player={liveUser} groupId={activeGroupId} onBack={()=>setView(liveUser.is_admin?"admin":"player")}/>}
       {view==="profile" && liveUser && <ProfileView {...shared} player={liveUser} activeGroupId={activeGroupId} onUpdateProfile={(name,pw,color,phone)=>updateProfile(liveUser.id,name,pw,color,phone)} onBack={()=>setView(liveUser.is_admin?"admin":"player")} onLogout={handleLogout} onSwitchAccount={switchAccount} onMudarGrupo={handleMudarGrupo} onEntrarCodigo={()=>setView("entrar-convite")} showToast={showToast}/>}
@@ -3072,7 +3071,7 @@ const LandingIcons = {
   stats: <svg {...landingIconProps}><path d="M4 20V11M12 20V4M20 20v-7" strokeLinecap="round"/></svg>,
   mealheiro: <svg {...landingIconProps}><path d="M4 10h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3" strokeLinecap="round"/></svg>,
   equipas: <svg {...landingIconProps}><circle cx="9" cy="8" r="3"/><circle cx="17" cy="8" r="3"/><path d="M3 20c0-3 2.5-5 6-5s6 2 6 5M14 15c3 0 5.5 2 5.5 5" strokeLinecap="round"/></svg>,
-  zona: <svg {...landingIconProps}><path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12Z"/><circle cx="12" cy="9" r="2.4"/></svg>,
+  mvp: <svg {...landingIconProps}><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/></svg>,
 };
 
 // A data no telemóvel da landing estava escrita à mão ("5 de Agosto"). Em
@@ -3218,7 +3217,7 @@ function LandingView({setView}) {
               {icon:LandingIcons.stats,label:"Sabes quem falta mais"},
               {icon:LandingIcons.mealheiro,label:"As contas sempre à vista"},
               {icon:LandingIcons.equipas,label:"Sorteadas em segundos"},
-              {icon:LandingIcons.zona,label:"Reforços perto de ti"},
+              {icon:LandingIcons.mvp,label:"O grupo vota o MVP"},
             ].map((f,i)=>(
               <div key={i} style={{textAlign:"center",padding:"18px 8px",background:"#141414",border:"1px solid #262626",borderRadius:14}}>
                 <div style={{marginBottom:10,display:"flex",justifyContent:"center"}}>{f.icon}</div>
@@ -4205,7 +4204,6 @@ function BottomNav({view, setView, isAdmin, hasDebts, unreadChat, adminAlert=fal
         const isActive=view===item.key;
         return (
           <button key={item.key} onClick={()=>{
-            if(item.key==="zona"){ setView("zona"); return; }
             setView(item.key);
           }} style={{flex:1,padding:"8px 4px 10px",background:"transparent",border:"none",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",gap:2,position:"relative"}}>
             <span style={{fontSize:20}}>{item.icon}</span>
@@ -5106,202 +5104,6 @@ function SeasonStatsCard({player, groupId}) {
 // ── ZONA VIEW ────────────────────────────────────────────────────────────────
 const CONCELHOS_PT = ["Amadora","Almada","Barreiro","Cascais","Lisboa","Loures","Mafra","Moita","Montijo","Odivelas","Oeiras","Palmela","Seixal","Sesimbra","Setúbal","Sintra","Vila Franca de Xira","Braga","Guimarães","Porto","Matosinhos","Gaia","Maia","Gondomar","Valongo","Coimbra","Aveiro","Leiria","Viseu","Évora","Faro","Funchal","Ponta Delgada","Outro"];
 
-function ZonaView({player, players=[], onBack, showToast}) {
-  const [available, setAvailable] = useState(player.available||false);
-  const [zone, setZone] = useState(player.zone||"");
-  const [showPicker, setShowPicker] = useState(false);
-  const [availablePlayers, setAvailablePlayers] = useState([]);
-  const [availDays, setAvailDays] = useState(player.availability_days||[]);
-  const [availNotes, setAvailNotes] = useState(player.availability_notes||"");
-  const [zoneContact, setZoneContact] = useState(player.zone_contact||"");
-  const [zoneSearch, setZoneSearch] = useState("");
-
-  const DAYS = [["Dom","0"],["Seg","1"],["Ter","2"],["Qua","3"],["Qui","4"],["Sex","5"],["Sáb","6"]];
-
-  const toggleDay = async(day) => {
-    const prev = availDays;
-    const next = availDays.includes(day) ? availDays.filter(d=>d!==day) : [...availDays, day];
-    setAvailDays(next);
-    const {error} = await supabase.from("players").update({availability_days:next}).eq("id",player.id);
-    if(error){ setAvailDays(prev); showToast("Não foi possível guardar. Tenta outra vez.","err"); }
-  };
-
-  const saveNotes = async() => {
-    const digitos = zoneContact.replace(/\D/g,"");
-    if(zoneContact.trim() && digitos.length<9){ showToast("Número de WhatsApp inválido — precisa de 9 dígitos","err"); return; }
-    const {error} = await supabase.from("players").update({availability_notes:availNotes, zone_contact:zoneContact}).eq("id",player.id);
-    if(error){ showToast("Não foi possível guardar. Tenta outra vez.","err"); return; }
-    showToast("Disponibilidade guardada ✓");
-  };
-
-  useEffect(()=>{
-    // Buscar jogadores disponíveis.
-    //
-    // Isto era uma leitura directa à tabela players, e por isso nunca mostrou
-    // ninguém de fora: as regras de acesso só deixam ver quem partilha um grupo
-    // connosco, que é o oposto do que este ecrã serve para fazer. A função
-    // jogadores_disponiveis() é a porta certa — devolve só quem se declarou
-    // disponível e só o que essa pessoa escolheu publicar.
-    supabase.rpc("jogadores_disponiveis").then(({data,error})=>{
-      if(error){ console.warn("não foi possível carregar os jogadores disponíveis", error); return; }
-      setAvailablePlayers(data||[]);
-    });
-  },[]);
-
-  const handleToggleAvailable = async(val) => {
-    if(val && !zone){ showToast("Escolhe primeiro a tua zona","err"); return; }
-    setAvailable(val);
-    const {error} = await supabase.from("players").update({available:val, zone:val?zone:null}).eq("id",player.id);
-    if(error){ setAvailable(!val); showToast("Não foi possível atualizar. Tenta outra vez.","err"); return; }
-    if(val) showToast("Estás disponível! 🌍");
-    else showToast("Removido da lista de disponíveis");
-  };
-
-  const handleZone = async(z) => {
-    const zonaAnterior = zone;
-    setZone(z);
-    setShowPicker(false);
-    const {error} = await supabase.from("players").update({zone:z}).eq("id",player.id);
-    if(error){ setZone(zonaAnterior); showToast("Não foi possível atualizar a zona. Tenta outra vez.","err"); return; }
-    if(available) showToast("Zona atualizada ✓");
-  };
-
-  const myZonePlayers = availablePlayers.filter(p=>p.zone===zone);
-  const otherPlayers = availablePlayers.filter(p=>p.zone!==zone);
-
-  return (
-    <div className="screen">
-      <div style={{background:"#141414",padding:"16px 16px 20px",borderBottom:"1px solid #262626"}}>
-        <div style={{display:"flex",alignItems:"center",gap:10}}>
-          <button className="field-nav-btn" onClick={onBack}><Icon name="left" size={14}/></button>
-          <span style={{fontFamily:"'Bebas Neue',cursive",fontSize:20,color:"white",letterSpacing:2}}>🌍 ZONA</span>
-        </div>
-      </div>
-      <div className="body">
-        {/* Explicação */}
-        <div style={{background:"rgba(30,168,81,0.1)",border:"1px solid rgba(30,168,81,0.3)",borderRadius:12,padding:"12px 14px",marginBottom:14,display:"flex",gap:10,alignItems:"flex-start"}}>
-          <span style={{fontSize:20,flexShrink:0}}>💡</span>
-          <div style={{fontSize:12,color:"#4ade80",lineHeight:1.5}}>
-            Marca a tua disponibilidade e zona para que outros jogadores te encontrem quando precisam de reforços. Podes também encontrar jogadores disponíveis perto de ti para completar um jogo.
-          </div>
-        </div>
-
-
-        {/* A minha disponibilidade */}
-        <p className="section-label">A MINHA DISPONIBILIDADE</p>
-        <div style={{background:"#141414",border:"1px solid #262626",borderRadius:14,padding:14,marginBottom:14}}>
-          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:12}}>
-            <div>
-              <div style={{fontSize:13,fontWeight:700,color:"white"}}>Estou disponível para jogar</div>
-              <div style={{fontSize:11,color:"#98a290"}}>Aparece na lista de disponíveis da tua zona</div>
-            </div>
-            <button onClick={()=>handleToggleAvailable(!available)} style={{width:48,height:26,borderRadius:13,border:"none",background:available?"#1ea851":"#374151",cursor:"pointer",position:"relative",transition:"background 0.2s"}}>
-              <div style={{width:20,height:20,borderRadius:10,background:"white",position:"absolute",top:3,left:available?24:4,transition:"left 0.2s"}}/>
-            </button>
-          </div>
-          {/* Dias disponíveis */}
-          <div style={{marginBottom:12}}>
-            <div style={{fontSize:11,color:"#aab3a3",marginBottom:6}}>DIAS HABITUAIS</div>
-            <div style={{display:"flex",gap:4,flexWrap:"wrap"}}>
-              {DAYS.map(([label,day])=>(
-                <button key={day} onClick={()=>toggleDay(day)} style={{padding:"5px 10px",borderRadius:20,border:`1px solid ${availDays.includes(day)?"#1ea851":"#262626"}`,background:availDays.includes(day)?"rgba(30,168,81,0.15)":"#0f0f0f",color:availDays.includes(day)?"#4ade80":"#aab3a3",fontWeight:700,fontSize:11,cursor:"pointer"}}>
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-          {/* Contacto */}
-          <div style={{marginBottom:10}}>
-            <div style={{fontSize:11,color:"#aab3a3",marginBottom:4}}>CONTACTO WHATSAPP</div>
-            <input className="text-input" value={zoneContact} onChange={e=>setZoneContact(e.target.value)} placeholder="Ex: 9XX XXX XXX" style={{marginBottom:0}} type="tel"/>
-          </div>
-          {/* Notas */}
-          <div>
-            <div style={{fontSize:11,color:"#aab3a3",marginBottom:4}}>NOTA (opcional)</div>
-            <input className="text-input" value={availNotes} onChange={e=>setAvailNotes(e.target.value)} placeholder="Ex: disponível após as 21h..." style={{marginBottom:8}}/>
-            {/* Grava o contacto E a nota. Estava colado só à nota e com ar de
-                desativado — quem escrevia o número e saía perdia-o. */}
-            <button onClick={saveNotes} style={{width:"100%",padding:"11px 12px",background:"#141414",border:"1px solid #2e3324",borderRadius:10,color:"#ffffff",fontSize:13,cursor:"pointer",fontWeight:700}}>Guardar contacto e nota</button>
-          </div>
-          <div>
-            <div style={{fontSize:11,color:"#aab3a3",marginBottom:6}}>A MINHA ZONA</div>
-            <button onClick={()=>{setShowPicker(v=>!v);setZoneSearch("");}} style={{width:"100%",background:"#0f0f0f",border:"1px solid #262626",borderRadius:10,padding:"10px 14px",color:zone?"white":"#98a290",fontSize:13,fontWeight:zone?700:400,cursor:"pointer",textAlign:"left",display:"flex",justifyContent:"space-between"}}>
-              {zone||"Seleciona o teu concelho..."}<span>▼</span>
-            </button>
-            {showPicker&&(
-              <div style={{background:"#141414",border:"1px solid #262626",borderRadius:10,marginTop:4}}>
-                <input className="text-input" autoFocus value={zoneSearch} onChange={e=>setZoneSearch(e.target.value)} placeholder="Pesquisar concelho..." style={{margin:8,width:"calc(100% - 16px)"}}/>
-                <div style={{maxHeight:200,overflowY:"auto"}}>
-                  {[...CONCELHOS_PT].sort((a,b)=>a.localeCompare(b,"pt")).filter(c=>c.toLowerCase().includes(zoneSearch.toLowerCase())).map(c=>(
-                    <button key={c} onClick={()=>handleZone(c)} style={{width:"100%",padding:"10px 14px",background:zone===c?"#141414":"transparent",border:"none",color:zone===c?"#4ade80":"white",fontSize:13,cursor:"pointer",textAlign:"left",borderBottom:"1px solid #262626"}}>
-                      {c}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Jogadores disponíveis na minha zona */}
-        {zone&&<>
-          <p className="section-label">📍 DISPONÍVEIS EM {zone.toUpperCase()}</p>
-          {myZonePlayers.length===0
-            ?<div style={{textAlign:"center",padding:"20px 0",color:"#98a290",fontSize:13}}>Nenhum jogador disponível na tua zona</div>
-            :<div style={{display:"flex",flexDirection:"column",gap:8,marginBottom:14}}>
-              {myZonePlayers.map(p=>(
-                <div key={p.id} style={{background:"#141414",border:"1px solid #262626",borderRadius:12,padding:"12px 14px"}}>
-                  <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:p.phone?8:0}}>
-                    <Avatar player={p} size={36}/>
-                    <div style={{flex:1}}>
-                      <div style={{fontSize:13,fontWeight:700,color:"white"}}>{p.name}</div>
-                      <div style={{fontSize:11,color:"#98a290"}}>📍 {p.zone}</div>
-                    </div>
-                  </div>
-                  {p.zone_contact&&<a href={`https://wa.me/351${p.zone_contact.replace(/\s+/g,"").replace(/^\+351/,"").replace(/^351/,"")}`} target="_blank" rel="noreferrer" style={{display:"flex",alignItems:"center",justifyContent:"center",gap:6,padding:"8px",background:"rgba(37,211,102,0.15)",border:"1px solid rgba(37,211,102,0.3)",borderRadius:8,color:"#25d366",fontSize:12,fontWeight:700,textDecoration:"none",marginTop:4}}>
-                    💬 Enviar mensagem no WhatsApp
-                  </a>}
-                </div>
-              ))}
-            </div>
-          }
-        </>}
-
-        {/* Outros jogadores disponíveis */}
-        {otherPlayers.length>0&&<>
-          <p className="section-label">🌍 DISPONÍVEIS NOUTRAS ZONAS</p>
-          <div style={{display:"flex",flexDirection:"column",gap:8}}>
-            {otherPlayers.map(p=>(
-              <div key={p.id} style={{background:"#141414",border:"1px solid #262626",borderRadius:12,padding:"12px 14px"}}>
-                <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:p.phone?8:0}}>
-                  <Avatar player={p} size={36}/>
-                  <div style={{flex:1}}>
-                    <div style={{fontSize:13,fontWeight:700,color:"white"}}>{p.name}</div>
-                    <div style={{fontSize:11,color:"#98a290"}}>📍 {p.zone||"Zona não definida"}</div>
-                  </div>
-                </div>
-                {p.zone_contact&&<a href={`https://wa.me/351${p.zone_contact.replace(/\s+/g,"").replace(/^\+351/,"").replace(/^351/,"")}`} target="_blank" rel="noreferrer" style={{display:"flex",alignItems:"center",justifyContent:"center",gap:6,padding:"8px",background:"rgba(37,211,102,0.15)",border:"1px solid rgba(37,211,102,0.3)",borderRadius:8,color:"#25d366",fontSize:12,fontWeight:700,textDecoration:"none",marginTop:4}}>
-                  💬 Enviar mensagem no WhatsApp
-                </a>}
-              </div>
-            ))}
-          </div>
-        </>}
-
-        {availablePlayers.length===0&&!zone&&(
-          <div style={{textAlign:"center",padding:"30px 0",color:"#98a290",fontSize:13}}>
-            <div style={{fontSize:32,marginBottom:8}}>🌍</div>
-            <div>Define a tua zona e marca disponibilidade</div>
-            <div style={{fontSize:11,marginTop:4}}>para encontrares jogadores perto de ti</div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// Guardado localmente (não na BD): chega para "há mensagem nova desde a
-// última vez que abri o chat" sem precisar de uma tabela nova.
 function temMensagemNaoLida(messages, groupId, playerId) {
   if(!messages.length || !groupId) return false;
   const ultima = messages[messages.length-1];

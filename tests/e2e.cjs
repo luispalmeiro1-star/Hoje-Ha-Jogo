@@ -52,7 +52,7 @@ async function testeFluxo(browser) {
   console.log("\n— Criar um jogo e usá-lo");
   const { pg, erros } = await novaPagina(browser);
   const T = Date.now() % 1e6, nome = `Teste E2E ${T}`, user = `e2e${T}`;
-  let gid = null;
+  let gid = null, jogador = null;
   try {
     await pg.goto(BASE + "/?analytics=off", { waitUntil: "networkidle" });
     await pg.getByText("Criar o meu jogo grátis").first().click(); await esperar(800);
@@ -81,6 +81,20 @@ async function testeFluxo(browser) {
     const eu = await api(pg, `/rest/v1/player_groups?select=status,is_admin&group_id=eq.${gid}&is_admin=eq.true`);
     ok("Admin fica confirmado ao tocar em VOU", eu?.[0]?.status === "in", JSON.stringify(eu));
 
+    // Um jogador novo entra pelo link de convite: sem esperar pelo admin e só com nome + password.
+    const inv = await api(pg, `/rest/v1/groups?select=invite_code&id=eq.${gid}`);
+    const codigo = inv?.[0]?.invite_code;
+    const j = await novaPagina(browser); jogador = j.pg;
+    await jogador.goto(`${BASE}/?code=${codigo}&analytics=off`, { waitUntil: "networkidle" }); await esperar(2000);
+    const verificar = jogador.getByText(/Verificar código/).first(); if (await verificar.count()) { await verificar.click(); await esperar(2500); }
+    await jogador.getByText(/Criar conta/).first().click(); await esperar(800);
+    const jin = jogador.locator("input.text-input");
+    await jin.nth(0).fill(`e2e Jogador ${T}`); await jin.nth(1).fill("teste12345");
+    await jogador.getByText(/Criar conta e entrar/).click();
+    let membro = null;
+    for (let i = 0; i < 15 && !membro; i++) { await esperar(1000); const r = await api(pg, `/rest/v1/player_groups?select=membership_status&group_id=eq.${gid}&is_admin=eq.false`).catch(() => null); membro = Array.isArray(r) && r[0]; }
+    ok("Jogador entra pelo convite logo como membro ativo", membro?.membership_status === "active", JSON.stringify(membro));
+
     // Jogo de teste passa para hoje: os convidados só entram depois da hora de libertação.
     const hoje = new Date().toISOString().slice(0, 10);
     await api(pg, `/rest/v1/game_info?group_id=eq.${gid}`, { method: "PATCH", body: { date: hoje, time: "23:59" } });
@@ -92,7 +106,7 @@ async function testeFluxo(browser) {
     const gi = pg.locator('input[placeholder="Nome do convidado..."]').first();
     await gi.fill("Convidado E2E"); await gi.press("Enter"); await esperar(2500);
     const todos = await api(pg, `/rest/v1/player_groups?select=player_id&group_id=eq.${gid}`);
-    ok("Convidado adicionado ao grupo", Array.isArray(todos) && todos.length === 2, JSON.stringify(todos));
+    ok("Convidado adicionado ao grupo", Array.isArray(todos) && todos.length === 3, JSON.stringify(todos));
 
     // Fechar o jogo (no servidor) com 4 confirmados: admin + 3 convidados
     for (const n of ["Convidado E2E 2", "Convidado E2E 3"]) { await gi.fill(n); await gi.press("Enter"); await esperar(2000); }
@@ -107,14 +121,15 @@ async function testeFluxo(browser) {
     const at = await api(pg, `/rest/v1/game_attendance?select=player_id&group_id=eq.${gid}`);
     ok("Presença do admin registada uma vez", Array.isArray(at) && at.length === 1, JSON.stringify(at));
     const depois = await api(pg, `/rest/v1/player_groups?select=status&group_id=eq.${gid}`);
-    ok("Lista recomeça e convidados saem", depois?.length === 1 && depois[0].status === "out", JSON.stringify(depois));
+    ok("Lista recomeça e convidados saem", depois?.length === 2 && depois.every(x => x.status === "out"), JSON.stringify(depois));
 
     ok("Sem erros de JavaScript", erros.length === 0, erros.join(" | "));
   } catch (e) {
-    ok("Fluxo correu sem exceções", false, e.message.split("\n")[0]);
+    ok("Fluxo correu sem exceções", false, e.message.split("\n")[0]); try { await (jogador||pg).screenshot({ path: "/tmp/claude-0/s/594972351980/scratchpad/falha.png" }); } catch (_) {}
   } finally {
     // Limpeza: grupo (e convidados) e depois a conta de teste.
     if (gid) { const r = await api(pg, "/rest/v1/rpc/apagar_grupo", { method: "POST", body: { p_group_id: gid } }); ok("Limpeza: grupo apagado", r === "" || r === null, JSON.stringify(r)); }
+    if (jogador) { const cj = await api(jogador, "/rest/v1/rpc/apagar_conta_e2e", { method: "POST", body: {} }); ok("Limpeza: conta do jogador apagada", cj === "" || cj === null, JSON.stringify(cj)); await jogador.context().close(); }
     const c = await api(pg, "/rest/v1/rpc/apagar_conta_e2e", { method: "POST", body: {} });
     ok("Limpeza: conta de teste apagada", c === "" || c === null, JSON.stringify(c));
     await pg.context().close();

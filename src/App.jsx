@@ -3979,34 +3979,36 @@ function EntrarConviteView({setView, showToast, currentUser=null, onGrupoAdicion
       window.location.reload();
       return;
     }
-    if(!existing||existing.membership_status==="rejected"){
-      await supabase.from("player_groups").upsert({player_id:p.id,group_id:group.id,is_admin:false,membership_status:"pending"},{onConflict:"player_id,group_id"});
-      linkOneSignal(p.id);
-      avisarPedidoEntrada(group.id);
-      marcarPasso("entrou_no_grupo");
-    }
-    localStorage.setItem("hhb_session",JSON.stringify({playerId:p.id}));
+    // Quem tem o convite entra logo (06/12): o convite já é a autorização.
+    const{error:errEntrar}=await supabase.rpc("entrar_no_grupo",{p_code:group.invite_code||code});
+    if(errEntrar){ showToast(errEntrar.message||"Não foi possível entrar no grupo","err"); setLoading(false); return; }
+    linkOneSignal(p.id);
+    marcarPasso("entrou_no_grupo");
+    localStorage.setItem("hhb_session",JSON.stringify({playerId:p.id,groupId:group.id}));
     window.location.reload();
   };
 
   const handleRegister = async() => {
-    if(!name.trim()||!username.trim()||!password.trim()){showToast("Preenche todos os campos obrigatórios","err");return;}
+    if(!name.trim()||!password.trim()){showToast("Escreve o teu nome e uma password","err");return;}
     setLoading(true);
     const color=AVATAR_COLORS[Math.floor(Math.random()*AVATAR_COLORS.length)];
     // Cria a conta sem grupo — só fica associada ao grupo quando o admin
     // aprovar o pedido (ver player_groups.membership_status abaixo).
-    const regResult=await callRegister({name:name.trim(),username:normalizeUsername(username),password,phone:phone||null,email:email||null,avatar_color:color,group_id:null});
-    if(regResult?.error){showToast(regResult.error,"err");if(regResult.suggestion)setUsername(regResult.suggestion);setLoading(false);return;}
+    // O utilizador sai do nome; se já existir, usa-se a sugestão do servidor.
+    let user=normalizeUsername(name);
+    let regResult=await callRegister({name:name.trim(),username:user,password,phone:null,email:null,avatar_color:color,group_id:null});
+    if(regResult?.error&&regResult.suggestion){ user=regResult.suggestion; regResult=await callRegister({name:name.trim(),username:user,password,phone:null,email:null,avatar_color:color,group_id:null}); }
+    if(regResult?.error){showToast(regResult.error,"err");setLoading(false);return;}
     const inserted=regResult.player;
     marcarPasso("conta_criada");
     await establishSession(regResult.session);
-    await supabase.from("player_groups").upsert({player_id:inserted.id,group_id:group.id,is_admin:false,membership_status:"pending"},{onConflict:"player_id,group_id"});
+    const{error:errEntrar}=await supabase.rpc("entrar_no_grupo",{p_code:group.invite_code||code});
+    if(errEntrar){ showToast(errEntrar.message||"Conta criada, mas não foi possível entrar no grupo","err"); setLoading(false); return; }
     linkOneSignal(inserted.id);
-    avisarPedidoEntrada(group.id);
     marcarPasso("entrou_no_grupo");
-    showToast("Conta criada! Pedido enviado ao admin 🎉");
-    localStorage.setItem("hhb_session",JSON.stringify({playerId:inserted.id}));
-    await new Promise(r=>setTimeout(r,800));
+    showToast(`Bem-vindo! O teu utilizador é ${user} 🎉`);
+    localStorage.setItem("hhb_session",JSON.stringify({playerId:inserted.id,groupId:group.id}));
+    await new Promise(r=>setTimeout(r,1800));
     window.location.reload();
   };
 
@@ -4066,13 +4068,11 @@ function EntrarConviteView({setView, showToast, currentUser=null, onGrupoAdicion
                 else setView("landing");
                 return;
               }
-              if(!existing||existing.membership_status==="rejected"){
-                const{error}=await supabase.from("player_groups").upsert({player_id:currentUser.id,group_id:group.id,is_admin:false,membership_status:"pending"},{onConflict:"player_id,group_id"});
-                if(error){ showToast("Erro ao enviar pedido","err"); setLoading(false); return; }
-                avisarPedidoEntrada(group.id);
-              }
+              const{error}=await supabase.rpc("entrar_no_grupo",{p_code:group.invite_code||code});
+              if(error){ showToast(error.message||"Não foi possível entrar no grupo","err"); setLoading(false); return; }
+              linkOneSignal(currentUser.id, group.id);
               marcarPasso("entrou_no_grupo");
-      showToast("Pedido enviado! Aguarda aprovação do admin.");
+              showToast(`Entraste em ${group.name}! 🎉`);
               await new Promise(r=>setTimeout(r,600));
               setLoading(false);
               if(onGrupoAdicionado) onGrupoAdicionado();
@@ -4119,17 +4119,10 @@ function EntrarConviteView({setView, showToast, currentUser=null, onGrupoAdicion
         {step===4&&group&&<>
           <p style={{color:"#aab3a3",fontSize:13,marginBottom:20}}>Criar conta no grupo <strong style={{color:"#d4af37"}}>{group.name}</strong></p>
           <label style={fieldLabel}>O TEU NOME *</label>
-          <input className="text-input" value={name} onChange={e=>{const v=e.target.value; if(username===normalizeUsername(name)) setUsername(normalizeUsername(v)); setName(v);}} placeholder="Ex: Pedro Santos" style={{marginBottom:14}}/>
-          <label style={fieldLabel}>UTILIZADOR *</label>
-          <input className="text-input" value={username} onChange={e=>setUsername(normalizeUsername(e.target.value))} placeholder="Ex: pedrosantos" autoCapitalize="none" style={{marginBottom:4}}/>
-          <p style={{color:"#98a290",fontSize:12,margin:"0 0 14px"}}>É com este nome que entras na app.</p>
+          <input className="text-input" value={name} onChange={e=>setName(e.target.value)} placeholder="Ex: Pedro Santos" style={{marginBottom:14}}/>
           <label style={fieldLabel}>PASSWORD *</label>
-          <input className="text-input" type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="••••••" style={{marginBottom:14}}/>
-          <label style={fieldLabel}>TELEMÓVEL (opcional)</label>
-          <input className="text-input" type="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="9XX XXX XXX" style={{marginBottom:14}}/>
-          <label style={fieldLabel}>EMAIL (opcional)</label>
-          <input className="text-input" type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="o.teu@email.pt" autoCapitalize="none" autoCorrect="off" style={{marginBottom:6}}/>
-          <p style={{color:"#98a290",fontSize:11,marginBottom:14,lineHeight:1.4}}>Só para te podermos ajudar se perderes o acesso. Não enviamos publicidade.</p>
+          <input className="text-input" type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="••••••" style={{marginBottom:6}}/>
+          {name.trim()&&<p style={{color:"#98a290",fontSize:12,margin:"0 0 14px"}}>Para entrares noutro telemóvel usas o utilizador <b style={{color:"#e9eadf"}}>{normalizeUsername(name)}</b> e esta password.</p>}
           <p style={{color:"#98a290",fontSize:10.5,lineHeight:1.5,marginBottom:14}}>🔒 Os teus dados só são visíveis dentro do teu grupo e servem apenas para organizar os jogos.</p>
           <button className="btn-big" style={greenBtn} onClick={handleRegister} disabled={loading}>{loading?"A criar conta...":"✅ Criar conta e entrar"}</button>
         </>}

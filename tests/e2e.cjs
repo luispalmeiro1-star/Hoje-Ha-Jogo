@@ -81,12 +81,33 @@ async function testeFluxo(browser) {
     const eu = await api(pg, `/rest/v1/player_groups?select=status,is_admin&group_id=eq.${gid}&is_admin=eq.true`);
     ok("Admin fica confirmado ao tocar em VOU", eu?.[0]?.status === "in", JSON.stringify(eu));
 
+    // Jogo de teste passa para hoje: os convidados só entram depois da hora de libertação.
+    const hoje = new Date().toISOString().slice(0, 10);
+    await api(pg, `/rest/v1/game_info?group_id=eq.${gid}`, { method: "PATCH", body: { date: hoje, time: "23:59" } });
+    await pg.reload({ waitUntil: "networkidle" }); await esperar(3000);
+    const agoraNao2 = pg.getByText("Agora não").first(); if (await agoraNao2.count()) { await agoraNao2.click(); await esperar(800); }
+
     // Convidado
     await pg.getByText("Convidar alguém").first().click(); await esperar(600);
     const gi = pg.locator('input[placeholder="Nome do convidado..."]').first();
     await gi.fill("Convidado E2E"); await gi.press("Enter"); await esperar(2500);
     const todos = await api(pg, `/rest/v1/player_groups?select=player_id&group_id=eq.${gid}`);
     ok("Convidado adicionado ao grupo", Array.isArray(todos) && todos.length === 2, JSON.stringify(todos));
+
+    // Fechar o jogo (no servidor) com 4 confirmados: admin + 3 convidados
+    for (const n of ["Convidado E2E 2", "Convidado E2E 3"]) { await gi.fill(n); await gi.press("Enter"); await esperar(2000); }
+    const conf = await api(pg, `/rest/v1/player_groups?select=status&group_id=eq.${gid}&status=eq.in`);
+    ok("4 confirmados antes de fechar", Array.isArray(conf) && conf.length === 4, JSON.stringify(conf));
+    const f1 = await api(pg, "/functions/v1/close-finished-games", { method: "POST", body: { group_id: gid, winner_team: "A" } });
+    ok("Servidor fecha o jogo", f1?.resultado === "fechado", JSON.stringify(f1));
+    const f2 = await api(pg, "/functions/v1/close-finished-games", { method: "POST", body: { group_id: gid, winner_team: "A" } });
+    ok("Segundo fecho não faz nada (não duplica nem salta a semana)", f2?.resultado === "cedo", JSON.stringify(f2));
+    const h = await api(pg, `/rest/v1/game_history?select=players_count,winner_team,convidados&group_id=eq.${gid}`);
+    ok("Histórico: 1 jogo, 4 jogadores, vencedor A, 3 convidados", h?.length === 1 && h[0].players_count === 4 && h[0].winner_team === "A" && h[0].convidados?.length === 3, JSON.stringify(h));
+    const at = await api(pg, `/rest/v1/game_attendance?select=player_id&group_id=eq.${gid}`);
+    ok("Presença do admin registada uma vez", Array.isArray(at) && at.length === 1, JSON.stringify(at));
+    const depois = await api(pg, `/rest/v1/player_groups?select=status&group_id=eq.${gid}`);
+    ok("Lista recomeça e convidados saem", depois?.length === 1 && depois[0].status === "out", JSON.stringify(depois));
 
     ok("Sem erros de JavaScript", erros.length === 0, erros.join(" | "));
   } catch (e) {

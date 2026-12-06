@@ -1633,74 +1633,20 @@ export default function App() {
     try{ return await resetGameInner(...args); } finally{ fechoEmCurso.current=false; }
   };
   const resetGameInner = async(winnerTeam, isAuto=false)=>{
-    const gameCost=gameInfo.cost_per_player||COST;
     const gid=activeGroupId||groupIdRef.current||null;
     if(!gid){ showToast("Erro: grupo não identificado","err"); return; }
-    // Impede fechar o mesmo jogo duas vezes (ex: fecho manual e o fecho
-    // automático do servidor a coincidirem) — duplicaria presenças, dívidas e histórico.
-    const{data:alreadyClosed}=await supabase.from("game_history").select("id").eq("group_id",gid).eq("date",gameInfo.date).gt("players_count",0).limit(1);
-    if(alreadyClosed&&alreadyClosed.length>0){ if(!isAuto) showToast("Este jogo já foi fechado.","warn"); return; }
-    // Todos os do grupo, não só os confirmados — como faz o fecho automático.
-    // Só com os confirmados, a dívida de um convidado perdia-se quando quem o
-    // convidou não jogava, os convidados em espera nunca eram apagados e as
-    // sequências de quem faltou nunca voltavam a zero.
-    const{data:pgRows}=await supabase.from("player_groups").select("player_id,status,paid,team").eq("group_id",gid);
-    const pids=(pgRows||[]).map(x=>x.player_id);
-    const{data:freshAllPlayers}=pids.length>0?await supabase.from("players").select(PLAYER_COLS).in("id",pids):{data:[]};
-    const freshPlayers=(freshAllPlayers||[]).map(p=>{
-      const pg=(pgRows||[]).find(x=>x.player_id===p.id);
-      return {...p,status:pg?.status||"out",paid:pg?.paid||false,team:pg?.team||null};
-    });
-    const freshConfirmed=freshPlayers.filter(p=>p.status==="in");
-    const confirmedMembers=freshConfirmed; // incluir convidados também
-    // Conta todo o dinheiro recebido, incluindo de quem pagou e depois não
-    // jogou: o tesoureiro tem esse dinheiro e o mealheiro detalhado mostra-o.
-    const collected=freshPlayers.filter(p=>p.paid).length*gameCost;
-    for(const p of freshConfirmed.filter(p=>!p.paid&&!p.is_guest))
-      await supabase.from("debts").insert({player_id:p.id,player_name:p.name,amount:gameCost,description:`Jogo de ${gameInfo.date}`,group_id:gid});
-    for(const p of freshConfirmed.filter(p=>!p.paid&&p.is_guest)){
-      const inviter=freshPlayers.find(m=>m.id===p.invited_by_id);
-      if(inviter) await supabase.from("debts").insert({player_id:inviter.id,player_name:inviter.name,amount:gameCost,description:`Jogo de ${gameInfo.date} — convidado ${p.name}`,group_id:gid});
-    }
-    // Os convidados ficam de fora das presenças. São apagados logo a seguir, e
-    // uma presença apontada a um jogador que já não existe só estraga as
-    // estatísticas de quem ficou. É assim que o fecho automático sempre fez;
-    // fechar à mão gravava-os, e as contas ficavam diferentes consoante quem
-    // tinha fechado o jogo.
-    for(const p of confirmedMembers.filter(p=>!p.is_guest)){
-      await supabase.from("game_attendance").insert({game_date:gameInfo.date,player_id:p.id,player_name:p.name,group_id:gid,team:p.team||null,gr:["GR","Guarda-Redes"].includes(p.position)});
-    }
-    for(const p of confirmedMembers.filter(p=>!p.is_guest)){
-      const pl=freshPlayers.find(m=>m.id===p.id);
-      if(pl){ const ns=(pl.current_streak||0)+1; await supabase.from("players").update({total_games:(pl.total_games||0)+1,total_paid:(pl.total_paid||0)+(p.paid?gameCost:0),current_streak:ns,best_streak:Math.max(pl.best_streak||0,ns)}).eq("id",p.id); }
-    }
-    for(const p of freshPlayers.filter(m=>!m.is_guest&&!confirmedMembers.find(c=>c.id===m.id)))
-      await supabase.from("players").update({current_streak:0}).eq("id",p.id);
-    const votes=mvpVotes.filter(v=>v.game_date===gameInfo.date);
-    let mvpName=null;
-    if(votes.length>0){ const counts={}; votes.forEach(v=>{counts[v.voted_for_id]=(counts[v.voted_for_id]||0)+1;}); const topId=Object.keys(counts).sort((a,b)=>counts[b]-counts[a])[0]; mvpName=freshPlayers.find(p=>p.id===Number(topId))?.name||null; }
-    if(collected>0||freshConfirmed.length>0) await supabase.from("game_history").insert({convidados:freshConfirmed.filter(p=>p.is_guest).map(p=>({nome:p.name,equipa:p.team||null})),date:gameInfo.date,players_count:freshConfirmed.length,collected,cost_per_player:gameCost,winner_team:isAuto?null:winnerTeam||null,mvp_name:mvpName,group_id:gid,treasurer_name:treasurerName||null});
-    // Remover TODOS os convidados do grupo, não só os que jogaram. Os que
-    // ficaram na lista de espera não eram apagados e ficavam lá para sempre —
-    // e como o link de vaga aberta só aceita 10 convidados de cada vez, ao fim
-    // de dez pessoas que não chegaram a entrar o link morria de vez.
-    const guestIds=freshPlayers.filter(p=>p.is_guest).map(p=>p.id);
-    if(guestIds.length>0){
-      await supabase.from("player_groups").delete().in("player_id",guestIds).eq("group_id",gid);
-      await supabase.from("players").delete().in("id",guestIds);
-    }
-    // Reset status de todos em player_groups
-    await supabase.from("player_groups").update({status:"out",paid:false,confirmed_at:null,team:null,absence_reason:null}).eq("group_id",gid);
-    const{data:grp}=gid?await supabase.from("groups").select("game_days").eq("id",gid).maybeSingle():{data:null};
-    const gameDays=grp?.game_days||[3];
-    const nextDate=getNextGameDate(gameDays,gameInfo.date);
-    await supabase.from("game_info").update({date:nextDate}).eq("id",gameInfo.id);
-    await supabase.from("game_info").update({treasurer_id:null,treasurer_name:null}).eq("group_id",gid);
+    // Quem fecha o jogo é sempre o servidor (close-finished-games): é a mesma
+    // lógica do fecho automático, num só sítio. Antes havia uma cópia aqui que
+    // divergiu e, com dois toques, fechava o jogo duas vezes (02/12).
+    const{data,error}=await supabase.functions.invoke("close-finished-games",{body:{group_id:gid,winner_team:winnerTeam||null}});
+    if(error||data?.error){ showToast(data?.error||"Não foi possível fechar o jogo. Tenta outra vez.","err"); return; }
+    if(data?.resultado==="cedo"){ showToast("O próximo jogo ainda não chegou: não há nada para fechar.","warn"); await reloadAll(gid); return; }
+    if(data?.resultado==="ja_fechado"){ if(!isAuto) showToast("Este jogo já foi fechado.","warn"); await reloadAll(gid); return; }
+    if(data?.resultado==="sem_jogo"){ showToast("Menos de 4 confirmados: não conta como jogo. A lista recomeçou para a próxima data.","warn"); await reloadAll(gid); return; }
     showToast(isAuto?"Jogo fechado automaticamente ✓":"Jogo fechado ✓");
-    // Notificação de MVP e fecho — só a quem jogou, não ao grupo todo
-    sendPushNotification("🏆 Vota no MVP!","O jogo fechou! Entra na app e vota no melhor jogador de hoje.",confirmedMembers.filter(p=>!p.is_guest).map(p=>p.id));
     await reloadAll(gid);
   };
+
   // Repõe toda a gente em "sem resposta" — e só isso. Pedido do Luís depois de
   // uma quarta sem jogo: os confirmados ficavam na lista para a semana
   // seguinte, e a única forma de limpar era fechar o jogo, que o registava

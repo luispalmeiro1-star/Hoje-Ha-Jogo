@@ -5171,6 +5171,16 @@ function useApitoFinal(groupId){
 }
 const APITO_PAPEL="#ecdfc0", APITO_TINTA="#2a2118", APITO_VERMELHO="#7a1f14";
 const AP_MAST="'UnifrakturMaguntia', 'Old English Text MT', serif", AP_HEAD="'Playfair Display', Georgia, serif", AP_BODY="'Old Standard TT', Georgia, serif";
+const APITO_PERGUNTAS=[
+  {k:"jogo",q:"Como foi o jogo?",op:["Equilibrado","Sem história","Reviravolta","Muito disputado","Jogo duro"]},
+  {k:"destaque",q:"Quem esteve em destaque? E porquê?",ph:"Ex: Patarra carregou a equipa às costas"},
+  {k:"golos",q:"Quem marcou mais golos?",ph:"Ex: Vítor, tranquilo à espera na frente"},
+  {k:"gr",q:"E os guarda-redes?",ph:"Ex: os dois foram os melhores em campo"},
+  {k:"perdeu",q:"E quem perdeu, o que se passou?",ph:"Ex: Miguel 5.ª semana seguida a perder"},
+  {k:"historia",q:"Alguma história ou piada da noite?",ph:"Ex: já há quem queira mudar para a equipa do Vítor"},
+  {k:"outros",q:"Regressos, estreias ou outra nota?",ph:"Ex: regresso do Barrinha com golos"},
+];
+const apitoNotas=(rs)=>APITO_PERGUNTAS.filter(p=>(rs[p.k]||"").trim()).map(p=>`${p.q} ${rs[p.k].trim()}`).join("\n");
 function desenharApito(d){
   const W=1080,c=document.createElement("canvas"); c.width=W;c.height=2800;
   const x=c.getContext("2d"); const {titulo,sub}=manchetesApito(d);
@@ -5225,7 +5235,7 @@ function ApitoFinal({groupId,isAdmin=false}){
   const [d,recarregar]=useApitoFinal(groupId);
   const [aGerar,setAGerar]=useState(false);
   const [editar,setEditar]=useState(false);
-  const [res,setRes]=useState(""); const [notas,setNotas]=useState(""); const [avT,setAvT]=useState(""); const [pts,setPts]=useState(""); const [man,setMan]=useState(""); const [aRedigir,setARedigir]=useState(false); const [avS,setAvS]=useState("");
+  const [res,setRes]=useState(""); const [notas,setNotas]=useState(""); const [avT,setAvT]=useState(""); const [pts,setPts]=useState(""); const [rs,setRs]=useState({}); const [prev,setPrev]=useState(null); const [man,setMan]=useState(""); const [aRedigir,setARedigir]=useState(false); const [avS,setAvS]=useState("");
   const [aEscrever,setAEscrever]=useState(false); const [erro,setErro]=useState("");
   useEffect(()=>{ if(d?.pronto&&d?.id){ try{ localStorage.setItem(apitoChave(groupId),String(d.id)); }catch{} } },[d?.pronto,d?.id,groupId]);
   if(!d) return null;
@@ -5248,13 +5258,19 @@ function ApitoFinal({groupId,isAdmin=false}){
     setEditar(false); recarregar();
   };
   const redigir=async()=>{
-    if(!pts.trim()){ setErro("Escreve primeiro os pontos principais do jogo."); return; }
+    const notasIA=[apitoNotas(rs),pts.trim()].filter(Boolean).join("\n");
+    if(!notasIA){ setErro("Responde a pelo menos uma pergunta."); return; }
     setARedigir(true); setErro("");
     try{
-      const{data,error}=await supabase.functions.invoke("apito-cronica",{body:{history_id:d.id,notas:pts.trim(),resultado:res.trim()}});
+      const{data,error}=await supabase.functions.invoke("apito-cronica",{body:{history_id:d.id,notas:notasIA,resultado:res.trim()}});
       if(error||!data?.cronica){ let m=data?.error; try{ m=m||(await error?.context?.json?.())?.error; }catch{} setErro(m||"Não foi possível redigir. Tenta outra vez."); return; }
-      setMan(data.manchete||""); setNotas(data.cronica);
+      setMan(data.manchete||""); setNotas(data.cronica); setPts(notasIA); setRs({});
     } finally { setARedigir(false); }
+  };
+  const preVer=async()=>{
+    await Promise.all(["128px 'UnifrakturMaguntia'","900 96px 'Playfair Display'","31px 'Old Standard TT'","italic 31px 'Old Standard TT'","700 31px 'Old Standard TT'"].map(f=>document.fonts?.load?.(f).catch(()=>{})));
+    const dv={...d,manchete:man.trim()||null,cronica:notas.trim(),resultado:res.trim(),aviso:avT.trim()?{titulo:avT.trim(),sub:avS.trim()}:null};
+    setPrev(desenharApito(dv).toDataURL("image/png"));
   };
   const partilhar=async()=>{
     setAGerar(true);
@@ -5298,17 +5314,24 @@ function ApitoFinal({groupId,isAdmin=false}){
       {isAdmin&&!editar&&<button onClick={()=>{setRes(d.resultado);setNotas(d.cronica||"");setPts(d.notas||"");setMan(d.manchete||"");setAvT(d.aviso?.titulo||"");setAvS(d.aviso?.sub||"");setErro("");setEditar(true);}} style={{...btn,marginTop:8,border:`1px solid ${T}`,background:"transparent",color:T}}>✍️ Escrever a crónica</button>}
       {isAdmin&&editar&&<div style={{marginTop:10,display:"grid",gap:8}}>
         <input value={res} onChange={e=>setRes(e.target.value)} placeholder="Resultado (ex: 6-0)" style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY}}/>
-        <textarea value={pts} onChange={e=>setPts(e.target.value)} rows={3} placeholder="Pontos principais (ex: Vítor muitos golos, GR os melhores, regresso do Barrinha)" style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY}}/>
+        {APITO_PERGUNTAS.map(p=><div key={p.k}><div style={{fontWeight:700,fontSize:13.5,marginBottom:4}}>{p.q}</div>
+          {p.op?<div style={{display:"flex",flexWrap:"wrap",gap:6}}>{p.op.map(o=><button key={o} type="button" onClick={()=>setRs(v=>({...v,[p.k]:v[p.k]===o?"":o}))} style={{padding:"6px 10px",border:`1px solid ${T}`,borderRadius:2,fontFamily:AP_BODY,fontSize:13,cursor:"pointer",background:rs[p.k]===o?T:"transparent",color:rs[p.k]===o?APITO_PAPEL:T}}>{o}</button>)}</div>
+          :<input value={rs[p.k]||""} onChange={e=>setRs(v=>({...v,[p.k]:e.target.value}))} placeholder={p.ph} style={{width:"100%",boxSizing:"border-box",padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY}}/>}</div>)}
         <button onClick={redigir} disabled={aRedigir} style={{...btn,border:`1px solid ${T}`,background:"transparent",color:T}}>{aRedigir?"A redigir...":"✨ Redigir manchete e crónica"}</button>
         <input value={man} onChange={e=>setMan(e.target.value)} placeholder="Manchete (vazio = automática)" style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY,fontWeight:700}}/>
         <textarea value={notas} onChange={e=>setNotas(e.target.value)} rows={7} placeholder="A crónica do jogo..." style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY}}/>
         <input value={avT} onChange={e=>setAvT(e.target.value)} placeholder="Aviso em destaque (opcional, ex: Jantar final de época)" style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY}}/>
         {avT.trim()&&<input value={avS} onChange={e=>setAvS(e.target.value)} placeholder="Quando e onde (ex: Sexta, 20h)" style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY}}/>}
         {erro&&<div style={{color:APITO_VERMELHO,fontSize:13}}>{erro}</div>}
+        <div style={{display:"flex",gap:8}}><button onClick={preVer} style={{...btn,flex:1,border:`1px solid ${T}`,background:"transparent",color:T}}>👁️ Pré-visualizar</button></div>
         <div style={{display:"flex",gap:8}}><button onClick={()=>setEditar(false)} style={{...btn,flex:1,border:`1px solid ${T}`,background:"transparent",color:T}}>Cancelar</button>
         <button onClick={escrever} disabled={aEscrever} style={{...btn,flex:1,border:"none",background:T,color:APITO_PAPEL}}>{aEscrever?"A guardar...":"Guardar"}</button></div>
       </div>}
-    </div></>
+    </div>
+    {prev&&<div onClick={()=>setPrev(null)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,.85)",zIndex:1000,overflowY:"auto",padding:"16px 12px"}}>
+      <div style={{color:"#fff",fontSize:13,textAlign:"center",marginBottom:8}}>Pré-visualização · toca para fechar</div>
+      <img src={prev} alt="Pré-visualização da capa" style={{width:"100%",maxWidth:480,display:"block",margin:"0 auto"}}/>
+    </div>}</>
   );
 }
 

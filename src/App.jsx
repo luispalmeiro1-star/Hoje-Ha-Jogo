@@ -5225,7 +5225,7 @@ function ApitoFinal({groupId,isAdmin=false}){
   const [d,recarregar]=useApitoFinal(groupId);
   const [aGerar,setAGerar]=useState(false);
   const [editar,setEditar]=useState(false);
-  const [res,setRes]=useState(""); const [notas,setNotas]=useState(""); const [avT,setAvT]=useState(""); const [avS,setAvS]=useState("");
+  const [res,setRes]=useState(""); const [notas,setNotas]=useState(""); const [avT,setAvT]=useState(""); const [pts,setPts]=useState(""); const [man,setMan]=useState(""); const [aRedigir,setARedigir]=useState(false); const [avS,setAvS]=useState("");
   const [aEscrever,setAEscrever]=useState(false); const [erro,setErro]=useState("");
   useEffect(()=>{ if(d?.pronto&&d?.id){ try{ localStorage.setItem(apitoChave(groupId),String(d.id)); }catch{} } },[d?.pronto,d?.id,groupId]);
   if(!d) return null;
@@ -5242,10 +5242,19 @@ function ApitoFinal({groupId,isAdmin=false}){
     if(!notas.trim()){ setErro("Escreve a crónica do jogo."); return; }
     setAEscrever(true); setErro("");
     // Sem IA por agora: o texto escrito vai para a capa tal como está.
-    const{error}=await supabase.from("game_history").update({description:notas.trim(),resultado:res.trim()||null,notas_cronica:notas.trim(),aviso_titulo:avT.trim()||null,aviso_sub:avS.trim()||null}).eq("id",d.id);
+    const{error}=await supabase.from("game_history").update({description:notas.trim(),resultado:res.trim()||null,manchete:man.trim()||null,notas_cronica:pts.trim()||null,aviso_titulo:avT.trim()||null,aviso_sub:avS.trim()||null}).eq("id",d.id);
     setAEscrever(false);
     if(error){ setErro("Não foi possível guardar. Tenta outra vez."); return; }
     setEditar(false); recarregar();
+  };
+  const redigir=async()=>{
+    if(!pts.trim()){ setErro("Escreve primeiro os pontos principais do jogo."); return; }
+    setARedigir(true); setErro("");
+    try{
+      const{data,error}=await supabase.functions.invoke("apito-cronica",{body:{history_id:d.id,notas:pts.trim(),resultado:res.trim()}});
+      if(error||!data?.cronica){ let m=data?.error; try{ m=m||(await error?.context?.json?.())?.error; }catch{} setErro(m||"Não foi possível redigir. Tenta outra vez."); return; }
+      setMan(data.manchete||""); setNotas(data.cronica);
+    } finally { setARedigir(false); }
   };
   const partilhar=async()=>{
     setAGerar(true);
@@ -5286,10 +5295,13 @@ function ApitoFinal({groupId,isAdmin=false}){
       {d.aviso&&<div style={{border:`3px double ${T}`,margin:"10px 0 2px",padding:"8px 6px",textAlign:"center"}}><div style={{fontSize:10,fontWeight:700,letterSpacing:1.5}}>· AVISO À EQUIPA ·</div><div style={{fontFamily:AP_HEAD,fontWeight:900,fontSize:22,color:APITO_VERMELHO,textTransform:"uppercase",lineHeight:1.1,margin:"4px 0"}}>{d.aviso.titulo}</div><div style={{fontStyle:"italic",fontSize:13}}>{d.aviso.sub}</div></div>}
       {d.proximo&&<><div style={{...dupla,marginTop:8}}/><div style={{paddingTop:5,textAlign:"center",fontWeight:700,fontSize:13}}>Próximo jogo: {d.proximo}</div></>}
       <button onClick={partilhar} disabled={aGerar} style={{...btn,marginTop:12,border:"none",background:T,color:APITO_PAPEL}}>{aGerar?"A preparar...":"📰 Partilhar a capa"}</button>
-      {isAdmin&&!editar&&<button onClick={()=>{setRes(d.resultado);setNotas(d.cronica||d.notas);setAvT(d.aviso?.titulo||"");setAvS(d.aviso?.sub||"");setErro("");setEditar(true);}} style={{...btn,marginTop:8,border:`1px solid ${T}`,background:"transparent",color:T}}>✍️ Escrever a crónica</button>}
+      {isAdmin&&!editar&&<button onClick={()=>{setRes(d.resultado);setNotas(d.cronica||"");setPts(d.notas||"");setMan(d.manchete||"");setAvT(d.aviso?.titulo||"");setAvS(d.aviso?.sub||"");setErro("");setEditar(true);}} style={{...btn,marginTop:8,border:`1px solid ${T}`,background:"transparent",color:T}}>✍️ Escrever a crónica</button>}
       {isAdmin&&editar&&<div style={{marginTop:10,display:"grid",gap:8}}>
         <input value={res} onChange={e=>setRes(e.target.value)} placeholder="Resultado (ex: 6-0)" style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY}}/>
-        <textarea value={notas} onChange={e=>setNotas(e.target.value)} rows={5} placeholder="A crónica do jogo..." style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY}}/>
+        <textarea value={pts} onChange={e=>setPts(e.target.value)} rows={3} placeholder="Pontos principais (ex: Vítor muitos golos, GR os melhores, regresso do Barrinha)" style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY}}/>
+        <button onClick={redigir} disabled={aRedigir} style={{...btn,border:`1px solid ${T}`,background:"transparent",color:T}}>{aRedigir?"A redigir...":"✨ Redigir manchete e crónica"}</button>
+        <input value={man} onChange={e=>setMan(e.target.value)} placeholder="Manchete (vazio = automática)" style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY,fontWeight:700}}/>
+        <textarea value={notas} onChange={e=>setNotas(e.target.value)} rows={7} placeholder="A crónica do jogo..." style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY}}/>
         <input value={avT} onChange={e=>setAvT(e.target.value)} placeholder="Aviso em destaque (opcional, ex: Jantar final de época)" style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY}}/>
         {avT.trim()&&<input value={avS} onChange={e=>setAvS(e.target.value)} placeholder="Quando e onde (ex: Sexta, 20h)" style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY}}/>}
         {erro&&<div style={{color:APITO_VERMELHO,fontSize:13}}>{erro}</div>}

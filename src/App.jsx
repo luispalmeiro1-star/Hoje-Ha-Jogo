@@ -5137,7 +5137,7 @@ function useApitoFinal(groupId){
     if(!groupId||!APITO_GRUPOS.includes(Number(groupId))) return;
     let vivo=true;
     (async()=>{
-      const{data:h}=await supabase.from("game_history").select("id,date,winner_team,mvp_name,players_count,resultado,description,manchete,notas_cronica,mvp_finalized,closed_at,convidados").eq("group_id",groupId).gt("players_count",0).order("date",{ascending:false}).limit(1);
+      const{data:h}=await supabase.from("game_history").select("id,date,winner_team,mvp_name,players_count,resultado,description,manchete,notas_cronica,mvp_finalized,closed_at,convidados,aviso_titulo,aviso_sub").eq("group_id",groupId).gt("players_count",0).order("date",{ascending:false}).limit(1);
       const jogo=h?.[0]; if(!jogo) return;
       const{data:att}=await supabase.from("game_attendance").select("player_id,player_name,team,game_date,gr").eq("group_id",groupId).eq("game_date",jogo.date);
       const ids=[...new Set((att||[]).map(a=>a.player_id))];
@@ -5160,7 +5160,7 @@ function useApitoFinal(groupId){
       const regressos=(pls||[]).filter(p=>ult[p.id]).map(p=>({nome:p.name,faltou:iJogo-datas.indexOf(ult[p.id])-1})).filter(x=>x.faltou>=2).sort((a,b)=>b.faltou-a.faltou);
       const{data:gi}=await supabase.from("game_info").select("date,time").eq("group_id",groupId).maybeSingle();
       if(!vivo) return;
-      setD({pronto:!!jogo.mvp_finalized,sai:jogo.closed_at?new Date(new Date(jogo.closed_at).getTime()+12*3600e3+20*60e3):null,manchete:jogo.manchete||"",notas:jogo.notas_cronica||"",id:jogo.id,resultado:jogo.resultado||"",cronica:jogo.description||"",data:jogo.date,vencedor:jogo.winner_team,mvp:jogo.mvp_name,mvpEquipa:(att||[]).find(a=>a.player_name===jogo.mvp_name)?.team||null,jogadores:jogo.players_count,
+      setD({aviso:jogo.aviso_titulo?{titulo:jogo.aviso_titulo,sub:jogo.aviso_sub||""}:null,pronto:!!jogo.mvp_finalized,sai:jogo.closed_at?new Date(new Date(jogo.closed_at).getTime()+12*3600e3+20*60e3):null,manchete:jogo.manchete||"",notas:jogo.notas_cronica||"",id:jogo.id,resultado:jogo.resultado||"",cronica:jogo.description||"",data:jogo.date,vencedor:jogo.winner_team,mvp:jogo.mvp_name,mvpEquipa:(att||[]).find(a=>a.player_name===jogo.mvp_name)?.team||null,jogadores:jogo.players_count,
         equipaA:[...(att||[]).filter(a=>a.team==="A").sort((x,y)=>(y.gr?1:0)-(x.gr?1:0)).map(a=>(a.gr?"🧤 ":"")+a.player_name),...(jogo.convidados||[]).filter(c=>c.equipa==="A").map(c=>c.nome)],equipaB:[...(att||[]).filter(a=>a.team==="B").sort((x,y)=>(y.gr?1:0)-(x.gr?1:0)).map(a=>(a.gr?"🧤 ":"")+a.player_name),...(jogo.convidados||[]).filter(c=>c.equipa==="B").map(c=>c.nome)],
         estreias,reiVitorias:maxV>=2&&reis.length<=3?{nomes:reis,n:maxV}:null,regresso:regressos[0]||null,
         proximo:gi?.date?`${formatDisplayDate(gi.date)}${gi.time?`, ${gi.time}`:""}`:null});
@@ -5213,6 +5213,7 @@ function desenharApito(d){
   x.textAlign="center";
   const notas=[]; if(d.reiVitorias) notas.push(`🏆 Rei das vitórias: ${d.reiVitorias.nomes.join(", ")}, com ${d.reiVitorias.n} esta época`); if(d.regresso) notas.push(`🔙 ${d.regresso.nome} regressa ao pavilhão após ${d.regresso.faltou} jogos de ausência`); if(d.estreias.length) notas.push(`Estreia: ${d.estreias.join(", ")}`);
   notas.forEach(n=>{quebrar(n,W-160,`italic 31px ${AP_BODY}`).forEach(l=>{x.fillText(l,W/2,y);y+=42;});y+=6;});
+  if(d.aviso){y+=14;const bx=60,bw=W-120,bh=230;x.save();x.strokeStyle=APITO_TINTA;x.lineWidth=5;x.strokeRect(bx,y,bw,bh);x.lineWidth=1.5;x.strokeRect(bx+10,y+10,bw-20,bh-20);x.fillStyle=APITO_TINTA;x.font=`700 26px ${AP_BODY}`;x.fillText("· AVISO À EQUIPA ·",W/2,y+58);x.fillStyle=APITO_VERMELHO;x.font=`900 64px ${AP_HEAD}`;x.fillText(d.aviso.titulo.toUpperCase(),W/2,y+132,bw-60);x.fillStyle=APITO_TINTA;x.font=`italic 34px ${AP_BODY}`;x.fillText(d.aviso.sub,W/2,y+188,bw-60);x.restore();y+=bh+30;}
   const fim=Math.max(y+20,1230);
   dupla(fim); x.font=`700 34px ${AP_BODY}`;
   x.fillText(d.proximo?`Próximo jogo: ${d.proximo}  ·  hojehajogo.pt`:"hojehajogo.pt",W/2,fim+66);
@@ -5224,7 +5225,7 @@ function ApitoFinal({groupId,isAdmin=false}){
   const [d,recarregar]=useApitoFinal(groupId);
   const [aGerar,setAGerar]=useState(false);
   const [editar,setEditar]=useState(false);
-  const [res,setRes]=useState(""); const [notas,setNotas]=useState("");
+  const [res,setRes]=useState(""); const [notas,setNotas]=useState(""); const [avT,setAvT]=useState(""); const [avS,setAvS]=useState("");
   const [aEscrever,setAEscrever]=useState(false); const [erro,setErro]=useState("");
   useEffect(()=>{ if(d?.pronto&&d?.id){ try{ localStorage.setItem(apitoChave(groupId),String(d.id)); }catch{} } },[d?.pronto,d?.id,groupId]);
   if(!d) return null;
@@ -5241,7 +5242,7 @@ function ApitoFinal({groupId,isAdmin=false}){
     if(!notas.trim()){ setErro("Escreve a crónica do jogo."); return; }
     setAEscrever(true); setErro("");
     // Sem IA por agora: o texto escrito vai para a capa tal como está.
-    const{error}=await supabase.from("game_history").update({description:notas.trim(),resultado:res.trim()||null,notas_cronica:notas.trim()}).eq("id",d.id);
+    const{error}=await supabase.from("game_history").update({description:notas.trim(),resultado:res.trim()||null,notas_cronica:notas.trim(),aviso_titulo:avT.trim()||null,aviso_sub:avS.trim()||null}).eq("id",d.id);
     setAEscrever(false);
     if(error){ setErro("Não foi possível guardar. Tenta outra vez."); return; }
     setEditar(false); recarregar();
@@ -5282,12 +5283,15 @@ function ApitoFinal({groupId,isAdmin=false}){
         {d.regresso&&<div>🔙 <b>{d.regresso.nome}</b> regressa ao pavilhão após {d.regresso.faltou} jogos de ausência</div>}
         {d.estreias.length>0&&<div>Estreia: <b>{d.estreias.join(", ")}</b></div>}
       </div>}
+      {d.aviso&&<div style={{border:`3px double ${T}`,margin:"10px 0 2px",padding:"8px 6px",textAlign:"center"}}><div style={{fontSize:10,fontWeight:700,letterSpacing:1.5}}>· AVISO À EQUIPA ·</div><div style={{fontFamily:AP_HEAD,fontWeight:900,fontSize:22,color:APITO_VERMELHO,textTransform:"uppercase",lineHeight:1.1,margin:"4px 0"}}>{d.aviso.titulo}</div><div style={{fontStyle:"italic",fontSize:13}}>{d.aviso.sub}</div></div>}
       {d.proximo&&<><div style={{...dupla,marginTop:8}}/><div style={{paddingTop:5,textAlign:"center",fontWeight:700,fontSize:13}}>Próximo jogo: {d.proximo}</div></>}
       <button onClick={partilhar} disabled={aGerar} style={{...btn,marginTop:12,border:"none",background:T,color:APITO_PAPEL}}>{aGerar?"A preparar...":"📰 Partilhar a capa"}</button>
-      {isAdmin&&!editar&&<button onClick={()=>{setRes(d.resultado);setNotas(d.cronica||d.notas);setErro("");setEditar(true);}} style={{...btn,marginTop:8,border:`1px solid ${T}`,background:"transparent",color:T}}>✍️ Escrever a crónica</button>}
+      {isAdmin&&!editar&&<button onClick={()=>{setRes(d.resultado);setNotas(d.cronica||d.notas);setAvT(d.aviso?.titulo||"");setAvS(d.aviso?.sub||"");setErro("");setEditar(true);}} style={{...btn,marginTop:8,border:`1px solid ${T}`,background:"transparent",color:T}}>✍️ Escrever a crónica</button>}
       {isAdmin&&editar&&<div style={{marginTop:10,display:"grid",gap:8}}>
         <input value={res} onChange={e=>setRes(e.target.value)} placeholder="Resultado (ex: 6-0)" style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY}}/>
         <textarea value={notas} onChange={e=>setNotas(e.target.value)} rows={5} placeholder="A crónica do jogo..." style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY}}/>
+        <input value={avT} onChange={e=>setAvT(e.target.value)} placeholder="Aviso em destaque (opcional, ex: Jantar final de época)" style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY}}/>
+        {avT.trim()&&<input value={avS} onChange={e=>setAvS(e.target.value)} placeholder="Quando e onde (ex: Sexta, 20h)" style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY}}/>}
         {erro&&<div style={{color:APITO_VERMELHO,fontSize:13}}>{erro}</div>}
         <div style={{display:"flex",gap:8}}><button onClick={()=>setEditar(false)} style={{...btn,flex:1,border:`1px solid ${T}`,background:"transparent",color:T}}>Cancelar</button>
         <button onClick={escrever} disabled={aEscrever} style={{...btn,flex:1,border:"none",background:T,color:APITO_PAPEL}}>{aEscrever?"A guardar...":"Guardar"}</button></div>

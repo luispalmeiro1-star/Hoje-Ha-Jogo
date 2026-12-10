@@ -118,6 +118,13 @@ async function testeFluxo(browser) {
 
     // Fechar o jogo (no servidor) com 4 confirmados: admin + 3 convidados
     for (const n of ["Convidado E2E 2", "Convidado E2E 3"]) { await gi.fill(n); await gi.press("Enter"); await esperar(2000); }
+    // Remover um convidado pela lista do admin
+    await gi.fill("Remover E2E"); await gi.press("Enter"); await esperar(2000);
+    if (process.env.SHOT2) { await pg.getByText("Remover E2E").first().scrollIntoViewIfNeeded(); await pg.screenshot({ path: process.env.SHOT2 }); }
+    await pg.getByRole("button", { name: "Remover Remover E2E" }).click(); await esperar(600);
+    await pg.getByRole("button", { name: "Remover", exact: true }).click(); await esperar(2500);
+    const antesFecho = await api(pg, `/rest/v1/player_groups?select=player_id&group_id=eq.${gid}`);
+    ok("Admin remove um convidado pela lista", Array.isArray(antesFecho) && antesFecho.length === 5, JSON.stringify(antesFecho));
     const conf = await api(pg, `/rest/v1/player_groups?select=status&group_id=eq.${gid}&status=eq.in`);
     ok("4 confirmados antes de fechar", Array.isArray(conf) && conf.length === 4, JSON.stringify(conf));
     const f1 = await api(pg, "/functions/v1/close-finished-games", { method: "POST", body: { group_id: gid, winner_team: "A" } });

@@ -4295,7 +4295,19 @@ function MvpVote({confirmed=[],mvpVotes=[],currentUserId,gameDate,onVote,onRemov
           <p className="section-label" style={{margin:0}}><Icon name="star" size={12}/> MVP DA SEMANA PASSADA</p>
           <MvpCountdownBadge deadline={prazoFinal}/>
         </div>
-        <p style={{fontSize:12,color:"#aab3a3",textAlign:"center",padding:"10px 0",margin:0}}>O teu voto já foi registado anteriormente. O resultado fica definitivo assim que a contagem chegar a zero.</p>
+        <p style={{fontSize:12,color:"#aab3a3",textAlign:"center",padding:"10px 0 6px",margin:0}}>O teu voto já foi registado. O resultado fica definitivo quando a contagem chegar a zero.</p>
+        {/* Só a contagem de cada um — nunca quem votou em quem. */}
+        {(()=>{
+          const c={}; mvpVotes.filter(v=>v.game_date===gameDate).forEach(v=>{c[v.voted_for_id]=(c[v.voted_for_id]||0)+1;});
+          const lista=confirmed.filter(p=>c[p.id]).sort((x,y)=>c[y.id]-c[x.id]||x.name.localeCompare(y.name,"pt"));
+          if(!lista.length) return null;
+          const max=c[lista[0].id];
+          return <div style={{display:"flex",flexDirection:"column",gap:6}}>{lista.map(p=><div key={p.id} style={{display:"flex",alignItems:"center",gap:10,background:"#141414",border:"1px solid #262626",borderRadius:10,padding:"8px 12px"}}>
+            <span style={{flex:1,fontSize:13,fontWeight:700,color:"white"}}>{p.name}</span>
+            <div style={{width:70,height:6,background:"#262626",borderRadius:3,overflow:"hidden"}}><div style={{width:`${(c[p.id]/max)*100}%`,height:"100%",background:"#d97706"}}/></div>
+            <span style={{fontSize:12,fontWeight:800,color:"#d97706",minWidth:52,textAlign:"right",fontVariantNumeric:"tabular-nums"}}>{c[p.id]} {c[p.id]===1?"voto":"votos"}</span>
+          </div>)}</div>;
+        })()}
       </div>
     );
   }
@@ -6114,6 +6126,11 @@ function AdminView({gameInfo,cdStr,confirmed,waiting,notYet,naoVao=[],guests,spo
                 })}
               </div>
             </div>
+            {/* Os convidados do grupo, com o lixo para os tirar — o mesmo que o
+                jogador já tinha na vista dele. O admin vê e remove todos. */}
+            {guests.length>0&&<div style={{marginTop:12}}>
+              {guests.map(g=><div key={g.id} className="guest-row"><div className="av-guest">{g.name[0]}</div><span className="guest-row-name">{g.name}</span><span className="tag-guest">{g.status==="in"?"dentro":g.status==="wait"?"em espera":"convidado"}</span><button className="icon-danger" aria-label={`Remover ${g.name}`} onClick={async()=>{ if(await askConfirm(`Remover o convidado ${g.name}?`,{danger:true,confirmLabel:"Remover"})) onRemoveGuest(g.id); }}><Icon name="trash" size={12}/></button></div>)}
+            </div>}
           </ExpandableSection>
           {(()=>{
             const ctx=mvpVotingContext(gameInfo,confirmed,lastClosedGame,currentUser.id);

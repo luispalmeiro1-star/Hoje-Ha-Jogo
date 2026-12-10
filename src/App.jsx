@@ -4284,33 +4284,9 @@ function MvpVote({confirmed=[],mvpVotes=[],currentUserId,gameDate,onVote,onRemov
   // alguém que não jogou influencie o MVP.
   if(!confirmed.some(p=>p.id===currentUserId)) return null;
   const myVote=mvpVotes.find(v=>v.voter_id===currentUserId&&v.game_date===gameDate);
-  // Depois de fechado, quem já tinha votado antes do fecho fica com o voto
-  // trancado — só quem ainda não tinha votado é que aproveita a janela de 12h.
-  const jaVotouAntesDoFecho=isPastGame&&myVote&&closedAt&&new Date(myVote.created_at)<new Date(closedAt);
+  // Até a votação fechar, toda a gente vê a lista e pode mudar o voto
+  // (o trancamento de quem votou antes do fecho foi retirado a 10/12).
   const prazoFinal=isPastGame&&closedAt?new Date(new Date(closedAt).getTime()+12*3600*1000):null;
-  if(jaVotouAntesDoFecho){
-    return (
-      <div style={{marginBottom:14}}>
-        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}>
-          <p className="section-label" style={{margin:0}}><Icon name="star" size={12}/> MVP DA SEMANA PASSADA</p>
-          <MvpCountdownBadge deadline={prazoFinal}/>
-        </div>
-        <p style={{fontSize:12,color:"#aab3a3",textAlign:"center",padding:"10px 0 6px",margin:0}}>O teu voto já foi registado. O resultado fica definitivo quando a contagem chegar a zero.</p>
-        {/* Só a contagem de cada um — nunca quem votou em quem. */}
-        {(()=>{
-          const c={}; mvpVotes.filter(v=>v.game_date===gameDate).forEach(v=>{c[v.voted_for_id]=(c[v.voted_for_id]||0)+1;});
-          const lista=confirmed.filter(p=>c[p.id]).sort((x,y)=>c[y.id]-c[x.id]||x.name.localeCompare(y.name,"pt"));
-          if(!lista.length) return null;
-          const max=c[lista[0].id];
-          return <div style={{display:"flex",flexDirection:"column",gap:6}}>{lista.map(p=><div key={p.id} style={{display:"flex",alignItems:"center",gap:10,background:"#141414",border:"1px solid #262626",borderRadius:10,padding:"8px 12px"}}>
-            <span style={{flex:1,fontSize:13,fontWeight:700,color:"white"}}>{p.name}</span>
-            <div style={{width:70,height:6,background:"#262626",borderRadius:3,overflow:"hidden"}}><div style={{width:`${(c[p.id]/max)*100}%`,height:"100%",background:"#d97706"}}/></div>
-            <span style={{fontSize:12,fontWeight:800,color:"#d97706",minWidth:52,textAlign:"right",fontVariantNumeric:"tabular-nums"}}>{c[p.id]} {c[p.id]===1?"voto":"votos"}</span>
-          </div>)}</div>;
-        })()}
-      </div>
-    );
-  }
   const counts={};
   mvpVotes.filter(v=>v.game_date===gameDate).forEach(v=>{counts[v.voted_for_id]=(counts[v.voted_for_id]||0)+1;});
   const maxVotes=Math.max(...Object.values(counts),1);

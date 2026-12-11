@@ -4845,8 +4845,11 @@ function TreasurerPanel({confirmed, players, gameInfo, debts, piggybank, effecti
 
 // ── BADGES CARD ───────────────────────────────────────────────────────────────
 function BadgesCard({player, history=[], attendance=[]}) {
-  const totalGames = player.total_games||0;
-  const bestStreak = player.best_streak||0;
+  // As conquistas são para sempre: somam as épocas já fechadas à época atual.
+  const [passado,setPassado]=useState({jogos:0,serie:0});
+  useEffect(()=>{ if(!player?.id) return; supabase.from("season_stats").select("total_games,best_streak").eq("player_id",player.id).then(({data})=>{ if(data) setPassado({jogos:data.reduce((t,r)=>t+(r.total_games||0),0),serie:Math.max(0,...data.map(r=>r.best_streak||0))}); }); },[player?.id]);
+  const totalGames = (player.total_games||0)+passado.jogos;
+  const bestStreak = Math.max(player.best_streak||0,passado.serie);
   const myAttendance = attendance.filter(a=>a.player_id===player.id);
 
   const badges = [

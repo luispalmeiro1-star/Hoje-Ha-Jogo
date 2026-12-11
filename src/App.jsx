@@ -782,6 +782,7 @@ export default function App() {
   const [treasurerName, setTreasurerName] = useState("");
   const [maxPlayers, setMaxPlayers]     = useState(12);
   const [guestReleaseMin, setGuestReleaseMin] = useState(1890);
+  const [maxWait, setMaxWait] = useState(null);
   // Relógio: refaz o ecrã de 30 em 30 segundos para a contagem decrescente e o
   // prazo dos convidados não dependerem de a base de dados mandar novidades.
   const [,setRelogio] = useState(0);
@@ -882,7 +883,7 @@ export default function App() {
     groupIdRef.current = gid;
     await Promise.all([loadPlayers(gid),loadGameInfo(gid),loadHistory(gid),loadDebts(gid),loadPayments(gid),loadMessages(gid),loadMvp(gid),loadAttendance(gid)]);
     // Carregar mbway do grupo
-    supabase.from("groups").select("mbway_number,max_players,sport_type,auto_reassign_teams,rent_per_game,team_config,guest_release_minutes").eq("id",gid).maybeSingle().then(({data})=>{ if(data){ setMbwayNumber(data.mbway_number||""); setMaxPlayers(data.max_players||12); setGuestReleaseMin(data.guest_release_minutes??1890); setSportType(data.sport_type||"futsal"); setAutoReassignTeams(data.auto_reassign_teams!==false); setRentPerGame(data.rent_per_game??DEFAULT_RENT); setTeamConfig(data.team_config||{}); } });
+    supabase.from("groups").select("mbway_number,max_players,sport_type,auto_reassign_teams,rent_per_game,team_config,guest_release_minutes,max_wait").eq("id",gid).maybeSingle().then(({data})=>{ if(data){ setMaxWait(data.max_wait??null); setMbwayNumber(data.mbway_number||""); setMaxPlayers(data.max_players||12); setGuestReleaseMin(data.guest_release_minutes??1890); setSportType(data.sport_type||"futsal"); setAutoReassignTeams(data.auto_reassign_teams!==false); setRentPerGame(data.rent_per_game??DEFAULT_RENT); setTeamConfig(data.team_config||{}); } });
     supabase.from("game_info").select("treasurer_id,treasurer_name").eq("group_id",gid).maybeSingle().then(({data})=>{ if(data){ setTreasurerId(data.treasurer_id||null); setTreasurerName(data.treasurer_name||""); } });
   },[loadPlayers,loadGameInfo,loadHistory,loadDebts,loadPayments,loadMessages,loadMvp,loadAttendance]);
 
@@ -1393,7 +1394,13 @@ export default function App() {
         showToast(`Entraste! O convidado ${cedido.guest_name} passou para a lista de espera`,"warn");
       }
     }
-    else{ns="wait";na=Date.now();showToast("Jogo cheio! ⏳","warn");}
+    else{
+      // Lista de espera com limite (definido por grupo): quando também está
+      // cheia, não entra ninguém mais.
+      const emEspera=players.filter(pl=>pl.status==="wait"&&pl.id!==playerId).length;
+      if(maxWait!=null&&p.status!=="wait"&&emEspera>=maxWait){ showToast(`Jogo cheio! A lista de espera também está completa (${maxWait} lugares). Volta a tentar mais tarde: pode abrir uma vaga.`,"err"); return; }
+      ns="wait";na=Date.now();showToast("Jogo cheio! ⏳ Ficaste na lista de espera","warn");
+    }
     // "Lesionado" é só um motivo do "não vou" deste jogo — não um estado à
     // parte. Qualquer outra transição limpa o motivo, para não sobreviver
     // para o jogo seguinte por engano.
@@ -1504,6 +1511,7 @@ export default function App() {
     if(!inviter) return;
     const gid=activeGroupId||null;
     const isFull = confirmed.length>=maxPlayers;
+    if(isFull&&maxWait!=null&&players.filter(pl=>pl.status==="wait").length>=maxWait){ showToast(`Jogo cheio! A lista de espera também está completa (${maxWait} lugares).`,"err"); return; }
     // Convidados ficam sempre em espera até ao prazo; só depois entram (se houver vaga).
     const guestStatus = (isFull||!guestRelease(gameInfo,guestReleaseMin).passou) ? "wait" : "in";
     const{data:inserted,error}=await supabase.from("players").insert({name:guestName.trim(),is_admin:false,password:null,paid:false,status:guestStatus,is_guest:true,invited_by:inviter.name,invited_by_id:invitedById,confirmed_at:Date.now(),group_id:gid,position:position}).select(PLAYER_COLS).single();

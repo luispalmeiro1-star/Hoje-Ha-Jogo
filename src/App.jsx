@@ -5273,14 +5273,14 @@ function desenharApito(d){
 }
 // Edição especial do fecho da época: fica no Jornal da semana até haver o
 // primeiro jogo da época nova (depois continua em Estatísticas → Épocas).
-function JornalEpoca({groupId}){
+function JornalEpoca({groupId,onVisivel}){
   const [j,setJ]=useState(null); const [aPartilhar,setAPartilhar]=useState(false);
   useEffect(()=>{ if(!groupId) return; (async()=>{
     const{data:jj}=await supabase.from("epoca_jornais").select("season,image_url").eq("group_id",groupId).order("created_at",{ascending:false}).limit(1);
     if(!jj?.[0]) return;
     const{data:novos}=await supabase.from("game_history").select("id").eq("group_id",groupId).is("season",null).gt("players_count",0).limit(1);
     if(novos?.length) return;
-    setJ(jj[0]);
+    setJ(jj[0]); onVisivel?.(true);
   })(); },[groupId]);
   if(!j) return null;
   const partilhar=async()=>{
@@ -5404,6 +5404,7 @@ function ApitoFinal({groupId,isAdmin=false}){
 }
 
 function NovidadesView({player, onBack, groupId}) {
+  const [epocaVisivel,setEpocaVisivel]=useState(false);
   useEffect(()=>{ marcarNovidadesVistas(player.id); },[player.id]);
   return (
     <div className="screen">
@@ -5414,8 +5415,8 @@ function NovidadesView({player, onBack, groupId}) {
         </div>
       </div>
       <div style={{padding:16}}>
-        {APITO_GRUPOS.includes(Number(groupId))&&<JornalEpoca groupId={groupId}/>}
-        <ApitoFinal groupId={groupId} isAdmin={!!player.is_admin}/>
+        {APITO_GRUPOS.includes(Number(groupId))&&<JornalEpoca groupId={groupId} onVisivel={setEpocaVisivel}/>}
+        {!epocaVisivel&&<ApitoFinal groupId={groupId} isAdmin={!!player.is_admin}/>}
         {!APITO_GRUPOS.includes(Number(groupId))&&NOVIDADES.map(n=>(
           <div key={n.id} style={{background:"#141414",border:"1px solid #262626",borderRadius:14,padding:"14px 16px",marginBottom:10}}>
             <div style={{fontSize:10,color:"#aab3a3",marginBottom:4,fontWeight:700,letterSpacing:0.5}}>{n.date}</div>

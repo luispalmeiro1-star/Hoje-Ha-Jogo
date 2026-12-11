@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react";
+import { useState, useEffect, useCallback, useRef, lazy, Suspense, Fragment } from "react";
 import { supabase } from "./supabase.js";
 // O recharts só chega quando há um gráfico no ecrã (ver GraficoLinha.jsx).
 const GraficoLinha = lazy(()=>import("./GraficoLinha.jsx"));
@@ -766,6 +766,9 @@ export default function App() {
     }catch(e){}
     return "landing";
   });
+  // Notificação do fecho da época: ?ver=epoca abre o jornal da época.
+  const abrirEpoca = useRef((()=>{ try{ return new URLSearchParams(window.location.search).get("ver")==="epoca"; }catch(e){ return false; } })());
+  useEffect(()=>{ if(abrirEpoca.current&&(view==="player"||view==="admin")){ setView("stats"); try{ window.history.replaceState(null,"",window.location.pathname); }catch(e){} } },[view]);
   const [vagaCode]                    = useState(()=>{
     try{ return new URLSearchParams(window.location.search).get("vaga")||""; }catch(e){ return ""; }
   });
@@ -1802,7 +1805,7 @@ export default function App() {
       {view==="admin"   && liveUser && <AdminView   {...shared} view={view} groupId={activeGroupId} currentUser={liveUser} treasurerId={treasurerId} treasurerName={treasurerName} adminTab={adminTab} setAdminTab={setAdminTab} onTogglePaid={togglePaid} onRemovePlayer={removePlayer} onAddPlayer={addPlayer} onChangePassword={changePassword} onResetGame={resetGame} onReiniciarLista={reiniciarLista} onTogglePresence={togglePresence} onSwapPresence={swapPresence} onAddGuest={(n,pos)=>addGuest(n,liveUser.id,pos)} onRemoveGuest={removeGuest} onUpdateGameInfo={updateGameInfo} onUpdatePosition={pos=>updatePosition(liveUser.id,pos)} onUpdateProfile={(name,pw,color,phone)=>updateProfile(liveUser.id,name,pw,color,phone)} onAddDebt={addDebt} onPayDebt={payDebt} onClearHistory={clearAllHistory} onSendPush={sendPushNotification} onReassignTeams={reassignAllTeams} onMovePlayer={movePlayerToTeam} onSendMessage={t=>sendMessage(t,liveUser.id,liveUser.name)} onVoteMvp={(vid,gd)=>voteForMvp(liveUser.id,vid,gd)} onRemoveMvpVote={gd=>removeMvpVote(liveUser.id,gd)} onLogout={switchAccount} showToast={showToast} setView={setView}/>}
       {view==="chat"    && liveUser && <ChatView    {...shared} player={liveUser} onSendMessage={t=>sendMessage(t,liveUser.id,liveUser.name)} onDeleteMessage={deleteMessage} onBack={()=>setView(liveUser.is_admin?"admin":"player")}/>}
       {view==="financas" && liveUser && <><FinancasView {...shared} player={liveUser} isAdmin={!!liveUser.is_admin} onPayDebt={payDebt} onAddDebt={addDebt} onSendPush={sendPushNotification} showToast={showToast} mbwayNumber={mbwayNumber} effectiveCost={gameInfo.cost_per_player||COST} piggybank={piggybank} groupId={activeGroupId} onBack={()=>setView(liveUser.is_admin?"admin":"player")}/><div style={{height:76}}/><BottomNav view="financas" setView={setView} isAdmin={!!liveUser.is_admin} hasDebts={liveUser.is_admin?debts.length>0:debts.some(d=>d.player_id===liveUser.id)} unreadChat={false} showToast={showToast}/></>}
-      {view==="stats"   && liveUser && <><StatsView   {...shared} player={liveUser} onBack={()=>setView(liveUser.is_admin?"admin":"player")} piggybank={piggybank} effectiveCost={gameInfo.cost_per_player||COST} groupId={activeGroupId}/><div style={{height:76}}/><BottomNav view="stats" setView={setView} isAdmin={!!liveUser.is_admin} hasDebts={liveUser.is_admin?debts.length>0:debts.some(d=>d.player_id===liveUser.id)} unreadChat={false} showToast={showToast}/></>}
+      {view==="stats"   && liveUser && <><StatsView   {...shared} tabInicial={abrirEpoca.current?"epocas":"pessoal"} player={liveUser} onBack={()=>setView(liveUser.is_admin?"admin":"player")} piggybank={piggybank} effectiveCost={gameInfo.cost_per_player||COST} groupId={activeGroupId}/><div style={{height:76}}/><BottomNav view="stats" setView={setView} isAdmin={!!liveUser.is_admin} hasDebts={liveUser.is_admin?debts.length>0:debts.some(d=>d.player_id===liveUser.id)} unreadChat={false} showToast={showToast}/></>}
       {haVersaoNova&&<button onClick={async()=>{ navigator.serviceWorker?.addEventListener?.("controllerchange",()=>location.reload()); const reg=await navigator.serviceWorker?.getRegistration?.(); await reg?.update?.().catch(()=>{}); if(reg?.waiting) reg.waiting.postMessage({type:"SKIP_WAITING"}); setTimeout(()=>location.reload(),6000); }} style={{position:"fixed",top:"calc(env(safe-area-inset-top) + 10px)",left:"50%",transform:"translateX(-50%)",zIndex:300,background:"#d4af37",color:"#0a0b08",border:"none",borderRadius:20,padding:"9px 16px",fontWeight:800,fontSize:13,boxShadow:"0 4px 14px rgba(0,0,0,.5)",cursor:"pointer"}}>✨ Há uma versão nova · Atualizar</button>}
       {view==="novidades" && liveUser && <NovidadesView player={liveUser} groupId={activeGroupId} onBack={()=>setView(liveUser.is_admin?"admin":"player")}/>}
       {view==="profile" && liveUser && <ProfileView {...shared} player={liveUser} activeGroupId={activeGroupId} onUpdateProfile={(name,pw,color,phone)=>updateProfile(liveUser.id,name,pw,color,phone)} onBack={()=>setView(liveUser.is_admin?"admin":"player")} onLogout={handleLogout} onSwitchAccount={switchAccount} onMudarGrupo={handleMudarGrupo} onEntrarCodigo={()=>setView("entrar-convite")} showToast={showToast}/>}
@@ -4570,8 +4573,8 @@ function FinancasView({debts=[],members=[],players=[],player,onBack,mbwayNumber=
 }
 
 // ── DEBTS VIEW ───────────────────────────────────────────────────────────────
-function StatsView({members=[],history=[],debts=[],mvpVotes=[],player,onBack,piggybank=0,effectiveCost=3,groupId=null,attendance=[],rentPerGame=DEFAULT_RENT}) {
-  const [tab,setTab]=useState("pessoal");
+function StatsView({tabInicial="pessoal",members=[],history=[],debts=[],mvpVotes=[],player,onBack,piggybank=0,effectiveCost=3,groupId=null,attendance=[],rentPerGame=DEFAULT_RENT}) {
+  const [tab,setTab]=useState(tabInicial);
   // MVPs de sempre: todas as épocas, não volta a zero ao fechar a época.
   const [mvpSempre,setMvpSempre]=useState(null);
   useEffect(()=>{ if(!groupId) return; supabase.from("game_history").select("mvp_name").eq("group_id",groupId).gt("players_count",0).not("mvp_name","is",null).then(({data})=>{ if(!data) return; const c={}; data.forEach(g=>{c[g.mvp_name]=(c[g.mvp_name]||0)+1;}); setMvpSempre(c); }); },[groupId]);
@@ -4982,6 +4985,16 @@ function GraficoRanking({members=[], currentPlayer}) {
 
 // ── SEASON STATS VIEW ────────────────────────────────────────────────────────
 function SeasonStatsCard({player, groupId}) {
+  const [jornais,setJornais]=useState({}); const [aPartilhar,setAPartilhar]=useState(false);
+  useEffect(()=>{ if(!groupId) return; supabase.from("epoca_jornais").select("season,image_url").eq("group_id",groupId).then(({data})=>{ if(data) setJornais(Object.fromEntries(data.map(j=>[j.season,j.image_url]))); }); },[groupId]);
+  const partilharJornal=async(url,season)=>{
+    setAPartilhar(true);
+    try{
+      const blob=await (await fetch(url)).blob(); const f=new File([blob],`apito-final-epoca-${season}.jpg`,{type:"image/jpeg"});
+      if(navigator.canShare?.({files:[f]})) await navigator.share({files:[f],text:`📰 O Apito Final — Balanço da época ${season}`}).catch(()=>{});
+      else{ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=f.name; a.click(); }
+    } finally { setAPartilhar(false); }
+  };
   const [seasons, setSeasons] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -5012,8 +5025,12 @@ function SeasonStatsCard({player, groupId}) {
 
   return (
     <div style={{display:"flex",flexDirection:"column",gap:10}}>
-      {seasons.map((s,i)=>(
-        <div key={i} style={{background:"#141414",border:"1px solid #262626",borderRadius:14,padding:"14px 16px"}}>
+      {seasons.map((s,i)=>(<Fragment key={i}>
+        {jornais[s.season]&&<div style={{marginBottom:10}}>
+          <img src={jornais[s.season]} alt={`O Apito Final — Balanço da época ${s.season}`} style={{width:"100%",display:"block",borderRadius:4,boxShadow:"0 6px 20px rgba(0,0,0,.5)"}}/>
+          <button onClick={()=>partilharJornal(jornais[s.season],s.season)} disabled={aPartilhar} style={{width:"100%",marginTop:8,padding:10,border:"none",borderRadius:10,background:"#ecdfc0",color:"#2a2118",fontWeight:800,fontSize:14,cursor:"pointer"}}>{aPartilhar?"A preparar...":"📰 Partilhar o jornal da época"}</button>
+        </div>}
+        <div style={{background:"#141414",border:"1px solid #262626",borderRadius:14,padding:"14px 16px"}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
             <div style={{fontFamily:"'Bebas Neue',cursive",fontSize:20,color:"white",letterSpacing:2}}>🏁 {s.season}</div>
             {s.mvp_count>0&&<span style={{background:"rgba(74,222,128,0.15)",color:"#4ade80",fontSize:11,fontWeight:700,padding:"2px 8px",borderRadius:20}}>⭐ {s.mvp_count}x MVP</span>}
@@ -5033,7 +5050,7 @@ function SeasonStatsCard({player, groupId}) {
             ))}
           </div>
         </div>
-      ))}
+      </Fragment>))}
     </div>
   );
 }

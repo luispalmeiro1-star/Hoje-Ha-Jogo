@@ -4572,6 +4572,9 @@ function FinancasView({debts=[],members=[],players=[],player,onBack,mbwayNumber=
 // ── DEBTS VIEW ───────────────────────────────────────────────────────────────
 function StatsView({members=[],history=[],debts=[],mvpVotes=[],player,onBack,piggybank=0,effectiveCost=3,groupId=null,attendance=[],rentPerGame=DEFAULT_RENT}) {
   const [tab,setTab]=useState("pessoal");
+  // MVPs de sempre: todas as épocas, não volta a zero ao fechar a época.
+  const [mvpSempre,setMvpSempre]=useState(null);
+  useEffect(()=>{ if(!groupId) return; supabase.from("game_history").select("mvp_name").eq("group_id",groupId).gt("players_count",0).not("mvp_name","is",null).then(({data})=>{ if(!data) return; const c={}; data.forEach(g=>{c[g.mvp_name]=(c[g.mvp_name]||0)+1;}); setMvpSempre(c); }); },[groupId]);
   const mvpCounts={};
   history.forEach(g=>{if(g.mvp_name)mvpCounts[g.mvp_name]=(mvpCounts[g.mvp_name]||0)+1;});
   // Contam só os jogos a sério. O histórico leva também uma linha por cada
@@ -4607,6 +4610,10 @@ function StatsView({members=[],history=[],debts=[],mvpVotes=[],player,onBack,pig
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8,marginBottom:12}}>
             {stats.map((s,i)=><div key={i} style={{background:"#141414",border:"1px solid #262626",borderRadius:12,padding:"14px 8px",textAlign:"center"}}><div style={{fontSize:20,marginBottom:6}}>{s.icon}</div><div style={{fontFamily:"'Bebas Neue',cursive",fontSize:26,color:s.color,lineHeight:1}}>{s.value}</div><div style={{fontSize:10.5,color:"#aab3a3",fontWeight:700,letterSpacing:1,marginTop:4}}>{s.label}</div></div>)}
           </div>
+          {mvpSempre&&<div style={{background:"#141414",border:"1px solid #262626",borderRadius:12,padding:"12px 14px",marginBottom:12,display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+            <span style={{color:"#aab3a3",fontSize:13,fontWeight:700}}>⭐ MVPs de sempre</span>
+            <span style={{fontFamily:"'Bebas Neue',cursive",fontSize:24,color:"#d97706"}}>{mvpSempre[player.name]||0}</span>
+          </div>}
           {/* Conquistas sempre visível */}
           <BadgesCard player={player} history={history} attendance={attendance}/>
           {/* Histórico pessoal expansível */}
@@ -4623,6 +4630,16 @@ function StatsView({members=[],history=[],debts=[],mvpVotes=[],player,onBack,pig
           </ExpandableSection>
           <ExpandableSection icon="⭐" title="Hall of Fame" subtitle="MVPs da época">
             <HallOfFameMVP history={history} members={members}/>
+          </ExpandableSection>
+          <ExpandableSection icon="🌟" title="MVPs de sempre" subtitle="Todas as épocas">
+            {!mvpSempre?<div style={{color:"#aab3a3",fontSize:13,padding:8}}>A carregar...</div>
+            :Object.keys(mvpSempre).length===0?<div style={{color:"#aab3a3",fontSize:13,padding:8}}>Ainda não há MVPs.</div>
+            :<div style={{display:"flex",flexDirection:"column",gap:6}}>{Object.entries(mvpSempre).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([n,c],i,arr)=>{ const pos=arr.findIndex(x=>x[1]===c)+1; const eu=n===player.name; return (
+              <div key={n} style={{display:"flex",alignItems:"center",gap:10,background:eu?"rgba(74,222,128,0.08)":"#0a0b08",border:`1px solid ${eu?"rgba(74,222,128,0.35)":"#262626"}`,borderRadius:10,padding:"8px 12px"}}>
+                <span style={{width:22,color:pos===1?"#d4af37":"#aab3a3",fontWeight:800,fontSize:13}}>{pos}.</span>
+                <span style={{flex:1,color:"white",fontSize:14,fontWeight:eu?800:600}}>{n}</span>
+                <span style={{fontFamily:"'Bebas Neue',cursive",fontSize:20,color:"#d97706"}}>⭐ {c}</span>
+              </div>); })}</div>}
           </ExpandableSection>
           <ExpandableSection icon="💰" title="Mealheiro" subtitle="Saldo financeiro do grupo">
             <GraficoMealheiro history={history} rent={rentPerGame}/>

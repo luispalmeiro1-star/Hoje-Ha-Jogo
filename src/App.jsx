@@ -853,7 +853,7 @@ export default function App() {
     if(seq===loadPlayersSeqRef.current) applyPlayers(merged);
   },[]);
   const loadGameInfo   = useCallback(async(gid)=>{ const{data}=await supabase.from("game_info").select("*").eq("group_id",gid).limit(1).maybeSingle(); if(data)setGameInfo(data); },[]);
-  const loadHistory    = useCallback(async(gid)=>{ const{data}=await supabase.from("game_history").select("*").eq("group_id",gid).order("date",{ascending:false}); if(data)setHistory(data); },[]);
+  const loadHistory    = useCallback(async(gid)=>{ const{data}=await supabase.from("game_history").select("*").eq("group_id",gid).is("season",null).order("date",{ascending:false}); if(data)setHistory(data); },[]);
   const loadDebts      = useCallback(async(gid)=>{ const{data}=await supabase.from("debts").select("*").eq("group_id",gid).order("created_at"); if(data)setDebts(data); },[]);
   const loadPayments   = useCallback(async(gid)=>{ const{data}=await supabase.from("payments").select("*").eq("group_id",gid).order("created_at",{ascending:false}).limit(200); if(data)setPayments(data); },[]);
   const loadMessages   = useCallback(async(gid)=>{ const{data}=await supabase.from("chat_messages").select("*").eq("group_id",gid).order("created_at").limit(100); if(data)setMessages(data); },[]);
@@ -872,7 +872,7 @@ export default function App() {
     const outros=(anonimos?.data||[]).filter(v=>!meusIds.has(v.id));
     setMvpVotes([...outros,...meusVotos]);
   },[]);
-  const loadAttendance = useCallback(async(gid)=>{ const{data}=await supabase.from("game_attendance").select("*").eq("group_id",gid).order("game_date",{ascending:false}); if(data)setAttendance(data); },[]);
+  const loadAttendance = useCallback(async(gid)=>{ const{data:gEp}=await supabase.from("groups").select("epoca_inicio").eq("id",gid).maybeSingle(); let qA=supabase.from("game_attendance").select("*").eq("group_id",gid); if(gEp?.epoca_inicio) qA=qA.gt("game_date",gEp.epoca_inicio); const{data}=await qA.order("game_date",{ascending:false}); if(data)setAttendance(data); },[]);
 
   const reloadAll = useCallback(async(gid)=>{
     if(!gid) return;
@@ -4998,9 +4998,10 @@ function SeasonStatsCard({player, groupId}) {
             <div style={{fontFamily:"'Bebas Neue',cursive",fontSize:20,color:"white",letterSpacing:2}}>🏁 {s.season}</div>
             {s.mvp_count>0&&<span style={{background:"rgba(74,222,128,0.15)",color:"#4ade80",fontSize:11,fontWeight:700,padding:"2px 8px",borderRadius:20}}>⭐ {s.mvp_count}x MVP</span>}
           </div>
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8}}>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
             {[
               {icon:"⚽",value:s.total_games,label:"Jogos"},
+              {icon:"🏆",value:s.wins||0,label:"Vitórias"},
               {icon:"🔥",value:s.best_streak,label:"Melhor Série"},
               {icon:"💰",value:s.total_paid+"€",label:"Total Pago"},
             ].map((stat,j)=>(
@@ -5146,7 +5147,9 @@ function useApitoFinal(groupId){
       const nJogos={}; (todas||[]).forEach(a=>{nJogos[a.player_id]=(nJogos[a.player_id]||0)+1;});
       const estreias=(pls||[]).filter(p=>nJogos[p.id]===1).map(p=>p.name);
       // Rei das vitórias da época (desde setembro) e quem regressou após faltar.
-      const inicioEpoca=`${Number(jogo.date.slice(0,4))-(Number(jogo.date.slice(5,7))<8?1:0)}-08-01`;
+      let inicioEpoca=`${Number(jogo.date.slice(0,4))-(Number(jogo.date.slice(5,7))<8?1:0)}-08-01`;
+      const{data:gEp}=await supabase.from("groups").select("epoca_inicio").eq("id",groupId).maybeSingle();
+      if(gEp?.epoca_inicio&&gEp.epoca_inicio<jogo.date&&gEp.epoca_inicio>=inicioEpoca) inicioEpoca=gEp.epoca_inicio+"~";
       const{data:hist}=await supabase.from("game_history").select("date,winner_team").eq("group_id",groupId).gt("players_count",0).lte("date",jogo.date).order("date");
       const datas=(hist||[]).map(x=>x.date);
       const venc=Object.fromEntries((hist||[]).filter(x=>x.date>=inicioEpoca).map(x=>[x.date,x.winner_team]));
@@ -6454,7 +6457,7 @@ function AdminView({gameInfo,cdStr,confirmed,waiting,notYet,naoVao=[],guests,spo
           </ExpandableSection>
           {/* As despesas e o reiniciar do mealheiro passaram para Finanças. */}
           <ExpandableSection icon="🏁" title="Época" subtitle="Terminar a época e guardar os prémios">
-            <TerminarEpocaButton players={players} history={history} debts={debts} members={members} mvpVotes={mvpVotes} groupId={groupId} gameInfo={gameInfo} showToast={showToast} reloadAll={()=>window.location.reload()}/>
+            <TerminarEpocaButton groupId={groupId} showToast={showToast} reloadAll={()=>window.location.reload()}/>
           </ExpandableSection>
         </>}
 
@@ -6905,65 +6908,23 @@ function ReiniciarMealheiroButton({groupId, showToast, reloadAll}) {
 }
 
 // ── TERMINAR ÉPOCA ───────────────────────────────────────────────────────────
-function TerminarEpocaButton({players, history, debts, members, mvpVotes, groupId, gameInfo, showToast, reloadAll}) {
+function TerminarEpocaButton({groupId, showToast, reloadAll}) {
   const [confirm, setConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [seasonName, setSeasonName] = useState(()=>{
-    const y = new Date().getFullYear();
-    return `${y-1}-${y}`;
-  });
+  const [seasonName, setSeasonName] = useState(()=>String(new Date().getFullYear()));
 
   const handleTerminar = async() => {
+    if(!seasonName.trim()){ showToast("Escreve o nome da época.","err"); return; }
     setLoading(true);
-    try {
-      // Calcular MVP da época
-      const mvpCounts = {};
-      history.forEach(g=>{ if(g.mvp_name) mvpCounts[g.mvp_name]=(mvpCounts[g.mvp_name]||0)+1; });
-      const mvpEpoca = Object.entries(mvpCounts).sort((a,b)=>b[1]-a[1])[0]?.[0]||null;
-
-      // Guardar stats individuais
-      for(const p of members) {
-        await supabase.from("season_stats").upsert({
-          player_id: p.id,
-          player_name: p.name,
-          season: seasonName,
-          total_games: p.total_games||0,
-          total_paid: p.total_paid||0,
-          best_streak: p.best_streak||0,
-          mvp_count: mvpCounts[p.name]||0,
-          group_id: groupId
-        }, {onConflict:"player_id,season,group_id"});
-      }
-
-      // Limpar histórico, dívidas e presenças
-      await supabase.from("game_history").delete().eq("group_id", groupId);
-      await supabase.from("debts").delete().eq("group_id", groupId);
-      await supabase.from("payments").delete().eq("group_id", groupId);
-      await supabase.from("mvp_votes").delete().eq("group_id", groupId);
-      await supabase.from("game_attendance").delete().eq("group_id", groupId);
-
-      // Resetar stats dos jogadores
-      for(const p of members) {
-        await supabase.from("players").update({
-          total_games: 0,
-          total_paid: 0,
-          current_streak: 0,
-          best_streak: 0
-        }).eq("id", p.id);
-      }
-
-      // Resetar status em player_groups
-      await supabase.from("player_groups").update({
-        status:"out", paid:false, confirmed_at:null, team:null
-      }).eq("group_id", groupId);
-
-      showToast(`Época ${seasonName} terminada! 🏆`);
-      setConfirm(false);
-      setTimeout(()=>reloadAll(), 1000);
-    } catch(e) {
-      showToast("Erro ao terminar época: "+e.message, "err");
-    }
+    // Tudo no servidor, de uma vez: guarda as estatísticas de cada jogador na
+    // época e marca os jogos como dessa época. Não apaga jogos, presenças,
+    // pagamentos, dívidas nem as confirmações do próximo jogo.
+    const{data,error}=await supabase.rpc("fechar_epoca",{p_group:groupId,p_season:seasonName.trim()});
     setLoading(false);
+    if(error){ showToast("Não foi possível fechar a época: "+(error.message||"erro"),"err"); return; }
+    showToast(`Época ${data?.season||seasonName} fechada! ${data?.jogos||0} jogos guardados 🏆`);
+    setConfirm(false);
+    setTimeout(()=>reloadAll(), 1500);
   };
 
   if(!confirm) return (
@@ -6971,7 +6932,7 @@ function TerminarEpocaButton({players, history, debts, members, mvpVotes, groupI
       <span style={{fontSize:22}}>🏁</span>
       <div>
         <div style={{color:"#c084fc",fontSize:13,fontWeight:800}}>Terminar Época</div>
-        <div style={{color:"#aab3a3",fontSize:11}}>Guarda stats e limpa o histórico</div>
+        <div style={{color:"#aab3a3",fontSize:11}}>Guarda as estatísticas na época e começa a nova do zero</div>
       </div>
     </button>
   );
@@ -6981,10 +6942,10 @@ function TerminarEpocaButton({players, history, debts, members, mvpVotes, groupI
       <div style={{fontSize:13,fontWeight:700,color:"#c084fc",marginBottom:10}}>🏁 Terminar Época</div>
       <div style={{marginBottom:10}}>
         <div style={{fontSize:11,color:"#aab3a3",marginBottom:4}}>NOME DA ÉPOCA</div>
-        <input className="text-input" value={seasonName} onChange={e=>setSeasonName(e.target.value)} placeholder="Ex: 2024-2025"/>
+        <input className="text-input" value={seasonName} onChange={e=>setSeasonName(e.target.value)} placeholder="Ex: 2026"/>
       </div>
       <div style={{fontSize:11,color:"#aab3a3",marginBottom:12}}>
-        Isto vai guardar as stats individuais, limpar o histórico, dívidas e presenças. Esta ação não pode ser revertida.
+        As estatísticas desta época (jogos, vitórias, MVPs e melhor série) ficam guardadas em 🏁 Épocas e a nova época começa do zero. Os jogos não são apagados, e as confirmações do próximo jogo, as dívidas e os pagamentos ficam como estão.
       </div>
       <div style={{display:"flex",gap:8}}>
         <button onClick={handleTerminar} disabled={loading} style={{flex:1,padding:"10px",background:"#7c3aed",border:"none",borderRadius:10,color:"white",fontWeight:800,fontSize:12,cursor:"pointer"}}>

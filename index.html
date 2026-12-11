@@ -133,7 +133,6 @@
           <li><strong style="color:#d8dbd2;">Mealheiro</strong> — o dinheiro do grupo sempre à vista.</li>
           <li><strong style="color:#d8dbd2;">Equipas</strong> — sorteadas pela app, ajustadas à mão por quem organiza.</li>
           <li><strong style="color:#d8dbd2;">Estatísticas</strong> — jogos, séries e votação para MVP.</li>
-          <li><strong style="color:#d8dbd2;">Zona</strong> — encontrar jogos perto de ti.</li>
         </ul>
 
         <h2 style="font-size:16px;color:#d4af37;margin:0 0 10px;">Como funciona</h2>
@@ -169,6 +168,19 @@
           s.classList.add('hide');
           setTimeout(function(){ s.remove(); }, 400);
         }
+        // Se a app não montar (por exemplo, o navegador ficou com uma versão
+        // antiga guardada que aponta para ficheiros que já não existem depois
+        // de uma atualização), limpa a cópia guardada e recarrega uma vez.
+        window.addEventListener('load', function(){
+          setTimeout(function(){
+            if (!root || !estatico || !root.contains(estatico)) return;
+            try { if (sessionStorage.getItem('hhj-recuperado')) return; sessionStorage.setItem('hhj-recuperado','1'); } catch(e) { return; }
+            var tarefas = [];
+            if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) tarefas.push(navigator.serviceWorker.getRegistrations().then(function(rs){ return Promise.all(rs.map(function(r){ return r.unregister(); })); }));
+            if (window.caches && caches.keys) tarefas.push(caches.keys().then(function(ks){ return Promise.all(ks.map(function(k){ return caches.delete(k); })); }));
+            Promise.all(tarefas).catch(function(){}).then(function(){ location.reload(); });
+          }, 4000);
+        });
         if (root && estatico && window.MutationObserver) {
           new MutationObserver(function(_m, o) {
             if (!root.contains(estatico)) { o.disconnect(); esconder(); }

@@ -5271,6 +5271,34 @@ function desenharApito(d){
   out.getContext("2d").drawImage(c,0,0);
   return out;
 }
+// Edição especial do fecho da época: fica no Jornal da semana até haver o
+// primeiro jogo da época nova (depois continua em Estatísticas → Épocas).
+function JornalEpoca({groupId}){
+  const [j,setJ]=useState(null); const [aPartilhar,setAPartilhar]=useState(false);
+  useEffect(()=>{ if(!groupId) return; (async()=>{
+    const{data:jj}=await supabase.from("epoca_jornais").select("season,image_url").eq("group_id",groupId).order("created_at",{ascending:false}).limit(1);
+    if(!jj?.[0]) return;
+    const{data:novos}=await supabase.from("game_history").select("id").eq("group_id",groupId).is("season",null).gt("players_count",0).limit(1);
+    if(novos?.length) return;
+    setJ(jj[0]);
+  })(); },[groupId]);
+  if(!j) return null;
+  const partilhar=async()=>{
+    setAPartilhar(true);
+    try{
+      const blob=await (await fetch(j.image_url)).blob(); const f=new File([blob],`apito-final-epoca-${j.season}.jpg`,{type:"image/jpeg"});
+      if(navigator.canShare?.({files:[f]})) await navigator.share({files:[f],text:`📰 O Apito Final — Balanço da época ${j.season}`}).catch(()=>{});
+      else{ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=f.name; a.click(); }
+    } finally { setAPartilhar(false); }
+  };
+  return (
+    <div style={{marginBottom:18}}>
+      <img src={j.image_url} alt={`O Apito Final — Balanço da época ${j.season}`} style={{width:"100%",display:"block",borderRadius:4,boxShadow:"0 6px 20px rgba(0,0,0,.5)"}}/>
+      <button onClick={partilhar} disabled={aPartilhar} style={{width:"100%",marginTop:8,padding:10,border:"none",borderRadius:10,background:"#ecdfc0",color:"#2a2118",fontWeight:800,fontSize:14,cursor:"pointer"}}>{aPartilhar?"A preparar...":"📰 Partilhar o jornal da época"}</button>
+    </div>
+  );
+}
+
 function ApitoFinal({groupId,isAdmin=false}){
   const [d,recarregar]=useApitoFinal(groupId);
   const [aGerar,setAGerar]=useState(false);
@@ -5386,6 +5414,7 @@ function NovidadesView({player, onBack, groupId}) {
         </div>
       </div>
       <div style={{padding:16}}>
+        {APITO_GRUPOS.includes(Number(groupId))&&<JornalEpoca groupId={groupId}/>}
         <ApitoFinal groupId={groupId} isAdmin={!!player.is_admin}/>
         {!APITO_GRUPOS.includes(Number(groupId))&&NOVIDADES.map(n=>(
           <div key={n.id} style={{background:"#141414",border:"1px solid #262626",borderRadius:14,padding:"14px 16px",marginBottom:10}}>

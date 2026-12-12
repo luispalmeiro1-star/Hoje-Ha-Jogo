@@ -5412,7 +5412,7 @@ function ApitoFinal({groupId,isAdmin=false}){
 }
 
 function NovidadesView({player, onBack, groupId}) {
-  const [epocaVisivel,setEpocaVisivel]=useState(false);
+  const [epocaVisivel,setEpocaVisivel]=useState(false); const [verCronica,setVerCronica]=useState(false);
   useEffect(()=>{ marcarNovidadesVistas(player.id); },[player.id]);
   return (
     <div className="screen">
@@ -5424,7 +5424,8 @@ function NovidadesView({player, onBack, groupId}) {
       </div>
       <div style={{padding:16}}>
         {APITO_GRUPOS.includes(Number(groupId))&&<JornalEpoca groupId={groupId} onVisivel={setEpocaVisivel}/>}
-        {(!epocaVisivel||player.is_admin)&&<ApitoFinal groupId={groupId} isAdmin={!!player.is_admin}/>}
+        {epocaVisivel&&player.is_admin&&!verCronica&&<button onClick={()=>setVerCronica(true)} style={{width:"100%",marginTop:-10,marginBottom:14,padding:10,borderRadius:10,border:"1px solid #ecdfc0",background:"transparent",color:"#ecdfc0",fontWeight:800,fontSize:14,cursor:"pointer"}}>✍️ Escrever a crónica</button>}
+        {(!epocaVisivel||verCronica)&&<ApitoFinal groupId={groupId} isAdmin={!!player.is_admin}/>}
         {!APITO_GRUPOS.includes(Number(groupId))&&NOVIDADES.map(n=>(
           <div key={n.id} style={{background:"#141414",border:"1px solid #262626",borderRadius:14,padding:"14px 16px",marginBottom:10}}>
             <div style={{fontSize:10,color:"#aab3a3",marginBottom:4,fontWeight:700,letterSpacing:0.5}}>{n.date}</div>

@@ -7401,7 +7401,7 @@ select.text-input{appearance:none;}
 .hero-dor{font-family:'Bebas Neue',cursive;font-size:25px;color:#d4af37;letter-spacing:.5px;line-height:1.1;margin:0 auto 24px;max-width:330px;text-wrap:balance;}
 .hero-cta{display:block;width:100%;max-width:340px;margin:0 auto;padding:18px 16px;background:#d4af37;border:none;border-radius:14px;color:#0a0b08;font-weight:800;font-size:17px;cursor:pointer;box-shadow:0 10px 30px -10px rgba(212,175,55,.55);}
 .hero-cta:active{transform:scale(.98);}
-.hero-link{background:none;border:none;color:#d4af37;font-weight:700;font-size:14.5px;padding:6px 10px 6px;cursor:pointer;}
+.hero-link{background:none;border:none;color:#d4af37;font-weight:700;font-size:14.5px;padding:6px 10px 6px;margin-top:26px;cursor:pointer;}
 .hero-entrar{display:block;width:100%;max-width:340px;margin:12px auto 4px;padding:16px;background:#16a34a;border:none;border-radius:14px;color:#fff;font-weight:800;font-size:17px;cursor:pointer;box-shadow:0 10px 30px -10px rgba(22,163,74,.6);}
 .hero-entrar:active{transform:scale(.98);}
 .topo-entrar{background:#16a34a;border:none;border-radius:999px;color:#fff;font-weight:800;font-size:14px;padding:9px 18px;cursor:pointer;}

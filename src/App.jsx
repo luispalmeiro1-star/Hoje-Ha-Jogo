@@ -3092,8 +3092,9 @@ function LandingView({setView}) {
       <div style={{position:"absolute",top:340,left:"50%",transform:"translateX(-50%)",width:1400,height:1400,border:"1px solid #262626",borderRadius:"50%",opacity:0.5,pointerEvents:"none"}}/>
 
       <div style={{position:"relative",zIndex:1}}>
-        <div style={{padding:"16px 20px"}}>
+        <div style={{padding:"16px 20px",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
           <div style={{display:"flex",alignItems:"center",gap:8}}><img src="/icon.svg" alt="" width="24" height="24"/><div style={{fontFamily:"'Bebas Neue',cursive",fontSize:18,letterSpacing:3,color:"white"}}>HOJE HÁ <span style={{color:"#d4af37",fontWeight:400}}>JOGO</span></div></div>
+          <button className="topo-entrar" onClick={()=>setView("login")}>Entrar</button>
         </div>
 
         {/* Hero
@@ -3111,7 +3112,7 @@ function LandingView({setView}) {
           {/* Subiu do fundo da página (05/11): quem já tem conta e chega pelo
               site tinha de descer tudo para encontrar onde entrar. */}
           <button className="hero-entrar" onClick={()=>setView("login")}>
-            Já tenho conta → <strong>Entrar</strong>
+            🔑 Já tenho conta: Entrar
           </button>
           <button className="hero-link" onClick={()=>setView("demo")}>
             Vê como funciona em 30 segundos →
@@ -7401,8 +7402,10 @@ select.text-input{appearance:none;}
 .hero-cta{display:block;width:100%;max-width:340px;margin:0 auto;padding:18px 16px;background:#d4af37;border:none;border-radius:14px;color:#0a0b08;font-weight:800;font-size:17px;cursor:pointer;box-shadow:0 10px 30px -10px rgba(212,175,55,.55);}
 .hero-cta:active{transform:scale(.98);}
 .hero-link{background:none;border:none;color:#d4af37;font-weight:700;font-size:14.5px;padding:6px 10px 6px;cursor:pointer;}
-.hero-entrar{display:block;margin:0 auto;background:none;border:none;color:#a3a897;font-size:13.5px;padding:12px 10px 4px;cursor:pointer;}
-.hero-entrar strong{color:#4ade80;}
+.hero-entrar{display:block;width:100%;max-width:340px;margin:12px auto 4px;padding:16px;background:#16a34a;border:none;border-radius:14px;color:#fff;font-weight:800;font-size:17px;cursor:pointer;box-shadow:0 10px 30px -10px rgba(22,163,74,.6);}
+.hero-entrar:active{transform:scale(.98);}
+.topo-entrar{background:#16a34a;border:none;border-radius:999px;color:#fff;font-weight:800;font-size:14px;padding:9px 18px;cursor:pointer;}
+.topo-entrar:focus-visible{outline:2px solid #fff;outline-offset:3px;}
 .hero-entrar:focus-visible{outline:2px solid #fff;outline-offset:3px;}
 .hero-cta:focus-visible,.hero-link:focus-visible,.ecras-pontos button:focus-visible{outline:2px solid #fff;outline-offset:3px;}
 .ecras{margin:30px auto 26px;}

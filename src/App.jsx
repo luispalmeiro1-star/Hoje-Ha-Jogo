@@ -3449,6 +3449,12 @@ function DemoView({setView, showToast}) {
     ...OUTROS.filter(p=>p.estado==="nao"),
   ];
   const corEstado = {vai:"#4ade80", sem:"#fbbf24", nao:"#98a290"};
+  const isoDemo=`${jogoDemo.getFullYear()}-${String(jogoDemo.getMonth()+1).padStart(2,"0")}-${String(jogoDemo.getDate()).padStart(2,"0")}`;
+  const gameDemo={date:isoDemo,time:"22:30",location:"Pavilhão Municipal",app_name:"Futebolada de Quarta-Feira",group_id:null};
+  const comoJogador=(p,i)=>({id:-(i+1),name:p.nome,avatar_color:p.cor,status:p.estado==="vai"?"in":p.estado==="nao"?"nao_vou":"out"});
+  const confirmadosLista=lista.filter(p=>p.estado==="vai").map(comoJogador);
+  const semRespostaLista=lista.filter(p=>p.estado==="sem").map(comoJogador);
+  const naoVaoLista=lista.filter(p=>p.estado==="nao").map(comoJogador);
   const textoEstado = {vai:"✓ vai", sem:"sem resposta", nao:"não vai"};
 
   return (
@@ -3462,54 +3468,16 @@ function DemoView({setView, showToast}) {
         <button onClick={()=>setView("landing")} style={{background:"transparent",border:"none",color:"#aab3a3",fontSize:20,lineHeight:1,cursor:"pointer",padding:"0 2px",flexShrink:0}} aria-label="Sair da demonstração">×</button>
       </div>
 
-      <div style={{maxWidth:460,margin:"0 auto",padding:"18px 16px 0"}}>
-        <div style={{fontSize:10,letterSpacing:2,color:"#98a290",fontWeight:700}}>GRUPO</div>
-        <div style={{fontFamily:"'Bebas Neue',cursive",fontSize:28,letterSpacing:0.5,color:"white",margin:"2px 0 14px"}}>Futebolada de Quarta-Feira</div>
-
-        {/* O marcador: a forma de assinatura da app. */}
-        <div style={{background:"#141414",border:"1px solid #262626",borderRadius:12,padding:14,marginBottom:12}}>
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12}}>
-            <div>
-              <div style={{fontSize:10,letterSpacing:2,color:"#98a290",fontWeight:700}}>PRÓXIMO JOGO</div>
-              <div style={{fontSize:14,fontWeight:700,color:"white",marginTop:4}}>{`Quarta-feira, ${jogoDemo.getDate()} de ${MESES_PT[jogoDemo.getMonth()]}`}</div>
-              <div style={{fontSize:11,color:"#aab3a3",marginTop:3}}>23:30 · Pavilhão Municipal</div>
-            </div>
-            <div style={{textAlign:"right",flexShrink:0}}>
-              <div style={{fontSize:10,letterSpacing:2,color:"#98a290",fontWeight:700}}>FALTAM</div>
-              <div style={{fontFamily:"'Bebas Neue',cursive",fontSize:34,lineHeight:1,color:"#d4af37",whiteSpace:"nowrap"}}>{faltaPara(jogoDemo)}</div>
-            </div>
-          </div>
+      {/* Desde 13/12 a demonstração usa as mesmas peças do ecrã real do
+          jogador (cabeçalho do jogo, banner, botões, lista, barra de baixo),
+          para ficar igual ao que a pessoa vai encontrar na app. */}
+      <FieldHeader gameInfo={gameDemo} cdStr={countdown(gameDemo.date,gameDemo.time)} confirmed={confirmadosLista} notYet={semRespostaLista} naoVao={naoVaoLista} waiting={[]} viewingDate={null} setViewingDate={()=>{}} historyGame={null} isViewingHistory={false} effectiveDate={gameDemo.date} attendance={[]} maxPlayers={MAX}/>
+      <div className="body" style={{paddingBottom:90}}>
+        <div className="topbar"><span className="topbar-name">Olá, <strong>Tu</strong></span></div>
+        <div className={`status-banner sb-${euVou==="vai"?"in":euVou==="nao"?"nao":"out"}`}>
+          <span className="sb-icon">{euVou==="vai"?"✅":euVou==="nao"?"❌":"⚽"}</span>
+          <div><div className="sb-title">{euVou==="vai"?"Confirmado!":euVou==="nao"?"Disseste que não vais":"Ainda não respondeste"}</div><div className="sb-sub">{euVou==="vai"?"Estás dentro":euVou==="nao"?"Se mudares de ideias, ainda vais a tempo":`${MAX-confirmados} vagas`}</div></div>
         </div>
-
-        <div style={{background:"#141414",border:"1px solid #262626",borderRadius:12,padding:14,marginBottom:12}}>
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline"}}>
-            <div style={{fontSize:10,letterSpacing:2,color:"#98a290",fontWeight:700}}>CONFIRMADOS</div>
-            <div style={{fontFamily:"'Bebas Neue',cursive",fontSize:24,lineHeight:1,color:"#4ade80"}}>{confirmados}<span style={{color:"#98a290"}}>/{MAX}</span></div>
-          </div>
-          <div style={{height:5,borderRadius:99,background:"#262626",marginTop:8,overflow:"hidden"}}>
-            <div style={{width:"100%",height:"100%",background:"#1ea851",borderRadius:99,transform:`scaleX(${Math.min(100,(confirmados/MAX)*100)/100})`,transformOrigin:"left",transition:"transform 0.35s ease"}}/>
-          </div>
-          <div style={{display:"flex",gap:6,marginTop:10,flexWrap:"wrap"}}>
-            <span style={{display:"inline-flex",alignItems:"center",gap:5,background:"rgba(74,222,128,0.10)",border:"1px solid rgba(74,222,128,0.4)",borderRadius:99,padding:"4px 10px",fontSize:11,fontWeight:700,color:"#4ade80"}}>
-              <span style={{width:5,height:5,borderRadius:"50%",background:"#4ade80"}}/>{confirmados} vão
-            </span>
-            {semResposta>0&&(
-              <span style={{display:"inline-flex",alignItems:"center",gap:5,background:"rgba(217,119,6,0.10)",border:"1px solid rgba(217,119,6,0.4)",borderRadius:99,padding:"4px 10px",fontSize:11,fontWeight:700,color:"#fbbf24"}}>
-                <span style={{width:5,height:5,borderRadius:"50%",background:"#fbbf24"}}/>{semResposta} sem resposta
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* A pergunta, feita a esta pessoa. É isto que se veio cá experimentar. */}
-        <div style={{background:"#141414",border:"1px solid #262626",borderRadius:12,padding:"12px 14px",marginBottom:12,display:"flex",alignItems:"center",gap:10}}>
-          <span style={{fontSize:22,flexShrink:0}}>⚽</span>
-          <div>
-            <div style={{fontSize:14,fontWeight:800,color:"white"}}>Também vais jogar?</div>
-            <div style={{fontSize:11.5,color:"#aab3a3",marginTop:2}}>Toca e vê a lista mexer-se</div>
-          </div>
-        </div>
-
         {euVou==="vai"?(
           <button className="btn-big btn-red" onClick={()=>responder("nao")} style={{marginBottom:14}}>
             <Icon name="x" size={18}/> NÃO VOU
@@ -3529,7 +3497,12 @@ function DemoView({setView, showToast}) {
           </div>
         )}
 
-        <div style={{background:"#141414",border:"1px solid #262626",borderRadius:12,overflow:"hidden",marginBottom:14}}>
+        {euVou===null&&<p style={{fontSize:12,color:"#aab3a3",margin:"-4px 0 14px",textAlign:"center",lineHeight:1.5}}>Se não vais, diz que <strong style={{color:"#f0f0f0"}}>não vais</strong> — o grupo conta contigo para saber quantos somos.</p>}
+        <div style={{display:"flex",gap:8,marginBottom:14}}>
+          {["💬 Chat","📰 Jornal da semana"].map(t=><button key={t} onClick={()=>showToast("Na demonstração só o ecrã do jogo funciona","warn")} style={{flex:1,padding:"10px",background:"#141414",border:"1px solid #262626",borderRadius:12,color:"white",fontSize:13,fontWeight:700,cursor:"pointer"}}>{t}</button>)}
+        </div>
+        <ExpandableCard title={`📋 LISTA DO JOGO (${confirmados})`} defaultOpen={true}>
+        <div style={{background:"#141414",border:"1px solid #262626",borderRadius:12,overflow:"hidden",marginBottom:0}}>
           {lista.map((p,i)=>(
             <div key={p.nome} style={{display:"flex",alignItems:"center",gap:10,padding:"9px 12px",borderTop:i===0?"none":"1px solid #262626",background:p.euSou?"rgba(212,175,55,0.06)":"transparent"}}>
               <div style={{width:26,height:26,borderRadius:"50%",background:p.cor,color:p.euSou?"#0a0b08":"white",fontSize:9.5,fontWeight:800,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,opacity:p.estado==="sem"?0.55:1}}>{p.ini}</div>
@@ -3538,7 +3511,7 @@ function DemoView({setView, showToast}) {
             </div>
           ))}
         </div>
-
+        </ExpandableCard>
         {/* Só depois de responder é que se convida a pessoa a avançar. Pedir-lhe
             o grupo todo antes de ela perceber o que isto faz é o erro que nos
             trouxe aqui. */}
@@ -3559,6 +3532,7 @@ function DemoView({setView, showToast}) {
           </div>
         )}
       </div>
+      <BottomNav view="player" setView={()=>showToast("Na demonstração só o ecrã do jogo funciona","warn")} isAdmin={false}/>
     </div>
   );
 }

@@ -5184,7 +5184,7 @@ function useApitoFinal(groupId){
       const{data:gi}=await supabase.from("game_info").select("date,time").eq("group_id",groupId).maybeSingle();
       if(!vivo) return;
       setD({aviso:jogo.aviso_titulo?{titulo:jogo.aviso_titulo,sub:jogo.aviso_sub||""}:null,pronto:!!jogo.mvp_finalized,sai:jogo.closed_at?new Date(new Date(jogo.closed_at).getTime()+12*3600e3+20*60e3):null,manchete:jogo.manchete||"",notas:jogo.notas_cronica||"",id:jogo.id,resultado:jogo.resultado||"",cronica:jogo.description||"",data:jogo.date,vencedor:jogo.winner_team,mvp:jogo.mvp_name,mvpEquipa:(att||[]).find(a=>a.player_name===jogo.mvp_name)?.team||null,jogadores:jogo.players_count,
-        equipaA:[...(att||[]).filter(a=>a.team==="A").sort((x,y)=>(y.gr?1:0)-(x.gr?1:0)).map(a=>(a.gr?"🧤 ":"")+a.player_name),...(jogo.convidados||[]).filter(c=>c.equipa==="A").map(c=>c.nome)],equipaB:[...(att||[]).filter(a=>a.team==="B").sort((x,y)=>(y.gr?1:0)-(x.gr?1:0)).map(a=>(a.gr?"🧤 ":"")+a.player_name),...(jogo.convidados||[]).filter(c=>c.equipa==="B").map(c=>c.nome)],
+        equipaA:[...(att||[]).filter(a=>a.team==="A").sort((x,y)=>(y.gr?1:0)-(x.gr?1:0)).map(a=>(a.gr?"🧤 ":"")+a.player_name),...(jogo.convidados||[]).filter(c=>c.equipa==="A").map(c=>c.nome)],equipaB:[...(att||[]).filter(a=>a.team==="B").sort((x,y)=>(y.gr?1:0)-(x.gr?1:0)).map(a=>(a.gr?"🧤 ":"")+a.player_name),...(jogo.convidados||[]).filter(c=>c.equipa==="B").map(c=>c.nome)],equipaC:[...(att||[]).filter(a=>a.team==="C").sort((x,y)=>(y.gr?1:0)-(x.gr?1:0)).map(a=>(a.gr?"🧤 ":"")+a.player_name),...(jogo.convidados||[]).filter(c=>c.equipa==="C").map(c=>c.nome)],
         estreias,reiVitorias:maxV>=2&&reis.length<=3?{nomes:reis,n:maxV}:null,regresso:regressos[0]||null,
         proximo:gi?.date?`${formatDisplayDate(gi.date)}${gi.time?`, ${gi.time}`:""}`:null});
     })().catch(()=>{});
@@ -5225,7 +5225,8 @@ function desenharApito(d){
   x.fillStyle=APITO_VERMELHO; let y=420;
   quebrar(titulo.toUpperCase(),W-130,`900 96px ${AP_HEAD}`).forEach(l=>{x.fillText(l,W/2,y);y+=100;});
   x.fillStyle=T;
-  if(d.resultado){ x.font=`700 64px ${AP_BODY}`; x.fillText(`Equipa A  ${d.resultado.replace("-"," – ")}  Equipa B`,W/2,y+20); y+=90; }
+  if(d.equipaC?.length){ x.font=`700 58px ${AP_BODY}`; x.fillText(d.vencedor?`Equipa ${d.vencedor} vence a noite`:"Noite de três equipas",W/2,y+20); y+=90; }
+  else if(d.resultado){ x.font=`700 64px ${AP_BODY}`; x.fillText(`Equipa A  ${d.resultado.replace("-"," – ")}  Equipa B`,W/2,y+20); y+=90; }
   quebrar(sub,W-200,`italic 36px ${AP_BODY}`).forEach(l=>{x.fillText(l,W/2,y);y+=46;});
   y+=14; dupla(y); y+=60;
   if(d.cronica){
@@ -5240,9 +5241,18 @@ function desenharApito(d){
   }
   x.textAlign="left";
   const col=(tx,nomes,cx)=>{x.font=`900 40px ${AP_HEAD}`;x.fillText(tx,cx,y);x.font=`30px ${AP_BODY}`;nomes.slice(0,8).forEach((n,i)=>x.fillText(n,cx,y+48+i*38));};
+  if(d.equipaC?.length){
+    // Três equipas: três colunas mais estreitas.
+    const cw=(W-160)/3, hh=44+Math.max(d.equipaA.length,d.equipaB.length,d.equipaC.length,1)*36;
+    const col3=(tx,nomes,cx)=>{x.font=`900 36px ${AP_HEAD}`;x.fillText(tx,cx,y);x.font=`26px ${AP_BODY}`;nomes.slice(0,8).forEach((n,i)=>x.fillText(n,cx,y+44+i*36,cw-20));};
+    col3(`Equipa A${d.vencedor==="A"?" ★":""}`,d.equipaA,80); col3(`Equipa B${d.vencedor==="B"?" ★":""}`,d.equipaB,80+cw+12); col3(`Equipa C${d.vencedor==="C"?" ★":""}`,d.equipaC,80+2*cw+12);
+    x.fillRect(80+cw-6,y-30,1.5,hh); x.fillRect(80+2*cw-6,y-30,1.5,hh);
+    y+=hh+20; linha(y,1.5); y+=52;
+  } else {
   col(`Equipa A${d.vencedor==="A"?" ★":""}`,d.equipaA,80); col(`Equipa B${d.vencedor==="B"?" ★":""}`,d.equipaB,W/2+20);
   x.fillRect(W/2,y-30,1.5,48+Math.max(d.equipaA.length,d.equipaB.length,1)*38);
   y+=48+Math.max(d.equipaA.length,d.equipaB.length,1)*38+20; linha(y,1.5); y+=52;
+  }
   x.textAlign="center";
   const notas=[]; if(d.reiVitorias) notas.push(`🏆 Rei das vitórias: ${d.reiVitorias.nomes.join(", ")}, com ${d.reiVitorias.n} esta época`); if(d.regresso) notas.push(`🔙 ${d.regresso.nome} regressa ao pavilhão após ${d.regresso.faltou} jogos de ausência`); if(d.estreias.length) notas.push(`Estreia: ${d.estreias.join(", ")}`);
   notas.forEach(n=>{quebrar(n,W-160,`italic 31px ${AP_BODY}`).forEach(l=>{x.fillText(l,W/2,y);y+=42;});y+=6;});
@@ -5343,13 +5353,14 @@ function ApitoFinal({groupId,isAdmin=false}){
       <div style={dupla}/>
       <div style={{textAlign:"center",fontStyle:"italic",fontSize:12,padding:"5px 0",borderBottom:regra}}>{formatDisplayDate(d.data)} · {d.jogadores} em campo</div>
       <div style={{fontFamily:AP_HEAD,fontWeight:900,fontSize:30,lineHeight:1.02,textAlign:"center",color:APITO_VERMELHO,textTransform:"uppercase",margin:"12px 0 6px",textWrap:"balance"}}>{titulo}</div>
-      {d.resultado&&<div style={{fontWeight:700,fontSize:22,textAlign:"center"}}>Equipa A {d.resultado.replace("-"," – ")} Equipa B</div>}
+      {d.equipaC?.length?<div style={{fontWeight:700,fontSize:22,textAlign:"center"}}>{d.vencedor?`Equipa ${d.vencedor} vence a noite`:"Noite de três equipas"}</div>
+        :d.resultado&&<div style={{fontWeight:700,fontSize:22,textAlign:"center"}}>Equipa A {d.resultado.replace("-"," – ")} Equipa B</div>}
       <div style={{fontStyle:"italic",fontSize:15,textAlign:"center",margin:"6px 0 10px"}}>{sub}</div>
       <div style={dupla}/>
       {d.cronica&&<p style={{fontSize:14.5,lineHeight:1.55,margin:"10px 0",textAlign:"justify",hyphens:"auto"}}>
         <span style={{float:"left",fontFamily:AP_HEAD,fontWeight:900,fontSize:46,lineHeight:.85,margin:"4px 6px 0 0"}}>{d.cronica[0]}</span>{d.cronica.slice(1)}</p>}
-      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",borderTop:regra,paddingTop:8,clear:"both"}}>
-        {[["A",d.equipaA],["B",d.equipaB]].map(([t,ns],i)=>(
+      <div style={{display:"grid",gridTemplateColumns:d.equipaC?.length?"1fr 1fr 1fr":"1fr 1fr",borderTop:regra,paddingTop:8,clear:"both"}}>
+        {[["A",d.equipaA],["B",d.equipaB],...(d.equipaC?.length?[["C",d.equipaC]]:[])].map(([t,ns],i)=>(
           <div key={t} style={{padding:i?"0 0 0 10px":"0 10px 0 0",borderLeft:i?regra:"none"}}><div style={{fontFamily:AP_HEAD,fontWeight:900,fontSize:16}}>Equipa {t}{d.vencedor===t?" ★":""}</div>
             <div style={{fontSize:13,lineHeight:1.45}}>{ns.join(", ")||"—"}</div></div>
         ))}

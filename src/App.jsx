@@ -748,6 +748,7 @@ export default function App() {
   },[]);
   const togglePresenceRef = useRef(null);
   const togglePaidRef = useRef(null);
+  const avisosPagoRef = useRef({});
   const applyPlayers = (next) => {
     playersRef.current = typeof next==="function" ? next(playersRef.current) : next;
     setPlayers(playersRef.current);
@@ -1543,6 +1544,15 @@ export default function App() {
       return;
     }
     await syncPagamentoJogo(id,p.name,novoPago);
+    // Aviso ao jogador de que o pagamento do jogo foi registado (só quando é
+    // o admin a marcar outra pessoa; convidados não têm conta). Sai uns
+    // segundos depois para o "Anular" o poder cancelar.
+    clearTimeout(avisosPagoRef.current[id]);
+    if(novoPago&&!p.is_guest&&Number(id)!==Number(currentUser?.id)){
+      avisosPagoRef.current[id]=setTimeout(()=>{
+        supabase.functions.invoke("send-notification",{body:{group_id:activeGroupId,player_ids:[id],url:"https://hojehajogo.pt",title:"✅ Pagamento registado",message:"O teu pagamento do jogo foi registado. Obrigado!"}}).catch(()=>{});
+      },8000);
+    }
     showToast(novoPago?`${p.name}: pago ✓`:`${p.name}: pagamento retirado`,"ok",{label:"Anular",fn:()=>togglePaid(id,!novoPago)});
   };
   const removePlayer   = async(id)=>{ const era=players.find(p=>p.id===id); applyPlayers(prev=>prev.filter(p=>p.id!==id)); await supabase.from("player_groups").delete().eq("player_id",id).eq("group_id",activeGroupId); if(podeAjustarEquipas()) await reassignAllTeams(playersRef.current); if(era?.status==="in") await promoverFilaEspera(activeGroupId); showToast("Jogador removido"); };

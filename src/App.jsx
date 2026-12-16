@@ -1544,11 +1544,11 @@ export default function App() {
       return;
     }
     await syncPagamentoJogo(id,p.name,novoPago);
-    // Aviso ao jogador de que o pagamento do jogo foi registado (só quando é
-    // o admin a marcar outra pessoa; convidados não têm conta). Sai uns
+    // Aviso ao jogador de que o pagamento do jogo foi registado (convidados não
+    // têm conta). Sai uns
     // segundos depois para o "Anular" o poder cancelar.
     clearTimeout(avisosPagoRef.current[id]);
-    if(novoPago&&!p.is_guest&&Number(id)!==Number(currentUser?.id)){
+    if(novoPago&&!p.is_guest){
       avisosPagoRef.current[id]=setTimeout(()=>{
         supabase.functions.invoke("send-notification",{body:{group_id:activeGroupId,player_ids:[id],url:"https://hojehajogo.pt",title:"✅ Pagamento registado",message:"O teu pagamento do jogo foi registado. Obrigado!"}}).catch(()=>{});
       },8000);

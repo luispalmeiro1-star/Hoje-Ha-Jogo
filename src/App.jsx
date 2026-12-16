@@ -1727,7 +1727,17 @@ export default function App() {
     const{data:pagamento}=await supabase.from("payments").insert({group_id:activeGroupId||null,debtor_id:debt.player_id,debtor_name:debt.player_name,payer_id:debt.player_id,payer_name:debt.player_name,amount:paidNow,status:"pago",game_date:gameDateMatch?gameDateMatch[1]:null}).select("id").maybeSingle();
     // Desfaz um "Recebido": repõe a dívida e tira o dinheiro de onde foi
     // somado (o jogo original ou a linha solta criada para ele).
+    // Aviso ao jogador de que o pagamento foi registado. Sai com uns
+    // segundos de atraso para o "Anular" do admin o poder cancelar.
+    const outras=debts.filter(d=>d.player_id===debt.player_id&&d.id!==debtId).reduce((t,d)=>t+Number(d.amount),0);
+    const falta=Math.round(((full?0:restante)+outras)*100)/100;
+    const avisoPago=setTimeout(()=>{
+      supabase.functions.invoke("send-notification",{body:{group_id:activeGroupId,player_ids:[debt.player_id],url:"https://hojehajogo.pt",
+        title:falta>0?"💶 Pagamento recebido":"✅ Já não tens dívidas",
+        message:falta>0?"O teu pagamento foi registado. Ainda tens um valor por pagar: vê em Finanças.":"O teu pagamento foi registado. Estás com as contas em dia, obrigado!"}}).catch(()=>{});
+    },8000);
     const anularRecebido=async()=>{
+      clearTimeout(avisoPago);
       const{data:nova}=await supabase.from("debts").insert({player_id:debt.player_id,player_name:debt.player_name,amount:Number(debt.amount),description:debt.description,group_id:activeGroupId||null}).select().maybeSingle();
       if(!nova){ showToast("Não foi possível anular","err"); return; }
       if(jogoId){ const{data:j}=await supabase.from("game_history").select("collected").eq("id",jogoId).maybeSingle(); if(j) await supabase.from("game_history").update({collected:Math.max(0,Math.round((Number(j.collected)-paidNow)*100)/100)}).eq("id",jogoId); }

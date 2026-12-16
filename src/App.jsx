@@ -438,7 +438,10 @@ const SPORT_CONFIG = {
   },
 };
 function sportConfig(sportType) { return SPORT_CONFIG[sportType] || SPORT_CONFIG.futsal; }
-function numTeamsFor(count, sportType) { return count >= sportConfig(sportType).threeTeamsFrom ? 3 : 2; }
+// Número de equipas escolhido pelo admin (Gerir → Formato e equipas).
+// null = automático (2 até ao limite do desporto, 3 a partir daí).
+let EQUIPAS_FIXAS = null;
+function numTeamsFor(count, sportType) { if (EQUIPAS_FIXAS === 2 || EQUIPAS_FIXAS === 3) return EQUIPAS_FIXAS; return count >= sportConfig(sportType).threeTeamsFrom ? 3 : 2; }
 
 // Escreve uma Date como AAAA-MM-DD a partir do dia local. É preciso fazê-lo à
 // mão: toISOString() converte para UTC primeiro e, com Portugal uma hora à
@@ -883,7 +886,7 @@ export default function App() {
     groupIdRef.current = gid;
     await Promise.all([loadPlayers(gid),loadGameInfo(gid),loadHistory(gid),loadDebts(gid),loadPayments(gid),loadMessages(gid),loadMvp(gid),loadAttendance(gid)]);
     // Carregar mbway do grupo
-    supabase.from("groups").select("mbway_number,max_players,sport_type,auto_reassign_teams,rent_per_game,team_config,guest_release_minutes,max_wait").eq("id",gid).maybeSingle().then(({data})=>{ if(data){ setMaxWait(data.max_wait??null); setMbwayNumber(data.mbway_number||""); setMaxPlayers(data.max_players||12); setGuestReleaseMin(data.guest_release_minutes??1890); setSportType(data.sport_type||"futsal"); setAutoReassignTeams(data.auto_reassign_teams!==false); setRentPerGame(data.rent_per_game??DEFAULT_RENT); setTeamConfig(data.team_config||{}); } });
+    supabase.from("groups").select("mbway_number,max_players,sport_type,auto_reassign_teams,rent_per_game,team_config,guest_release_minutes,max_wait,num_equipas").eq("id",gid).maybeSingle().then(({data})=>{ if(data){ setMaxWait(data.max_wait??null); EQUIPAS_FIXAS=data.num_equipas??null; setMbwayNumber(data.mbway_number||""); setMaxPlayers(data.max_players||12); setGuestReleaseMin(data.guest_release_minutes??1890); setSportType(data.sport_type||"futsal"); setAutoReassignTeams(data.auto_reassign_teams!==false); setRentPerGame(data.rent_per_game??DEFAULT_RENT); setTeamConfig(data.team_config||{}); } });
     supabase.from("game_info").select("treasurer_id,treasurer_name").eq("group_id",gid).maybeSingle().then(({data})=>{ if(data){ setTreasurerId(data.treasurer_id||null); setTreasurerName(data.treasurer_name||""); } });
   },[loadPlayers,loadGameInfo,loadHistory,loadDebts,loadPayments,loadMessages,loadMvp,loadAttendance]);
 
@@ -5942,6 +5945,7 @@ function AdminView({gameInfo,cdStr,confirmed,waiting,notYet,naoVao=[],guests,spo
   const [editRent,setEditRent]=useState(rentPerGame);
   useEffect(()=>{ setEditRent(rentPerGame); },[rentPerGame]);
   const [editAutoReassign,setEditAutoReassign]=useState(autoReassignTeams);
+  const [editNumEquipas,setEditNumEquipas]=useState(null);
   const [editFechado,setEditFechado]=useState(false); // grupo fechado: o admin aprova cada entrada
   useEffect(()=>{ setEditAutoReassign(autoReassignTeams); },[autoReassignTeams]);
   const [editTeamConfig,setEditTeamConfig]=useState(teamConfig);
@@ -5989,7 +5993,7 @@ function AdminView({gameInfo,cdStr,confirmed,waiting,notYet,naoVao=[],guests,spo
   // Buscar código do grupo
   useEffect(()=>{
     if(!currentUser?.group_id) return;
-    supabase.from("groups").select("invite_code,mbway_number,max_players,guest_release_minutes,aprovar_entradas").eq("id",groupId||currentUser.group_id).maybeSingle().then(({data})=>{ if(data){ setInviteCode(data.invite_code); setEditFechado(!!data.aprovar_entradas); setMbwayNumber(data.mbway_number||""); setEditMaxPlayers(data.max_players||12); setEditGuestHours((data.guest_release_minutes??1890)/60); } });
+    supabase.from("groups").select("invite_code,mbway_number,max_players,guest_release_minutes,aprovar_entradas,num_equipas").eq("id",groupId||currentUser.group_id).maybeSingle().then(({data})=>{ if(data){ setInviteCode(data.invite_code); setEditFechado(!!data.aprovar_entradas); setEditNumEquipas(data.num_equipas??null); setMbwayNumber(data.mbway_number||""); setEditMaxPlayers(data.max_players||12); setEditGuestHours((data.guest_release_minutes??1890)/60); } });
   },[currentUser?.group_id]);
 
 
@@ -6427,6 +6431,13 @@ function AdminView({gameInfo,cdStr,confirmed,waiting,notYet,naoVao=[],guests,spo
                 <button key={l} onClick={()=>{setEditFechado(v);setEditedFormato(true);}} style={{flex:1,padding:"10px",borderRadius:10,border:`2px solid ${editFechado===v?"#ffffff":"#262626"}`,background:editFechado===v?"#262626":"#141414",color:editFechado===v?"#ffffff":"#aab3a3",fontWeight:800,fontSize:13,cursor:"pointer"}}>{l}</button>
               ))}
             </div>
+            <label className="field-label">👥 Número de equipas</label>
+            <p style={{fontSize:11,color:"#aab3a3",marginBottom:8}}>{editNumEquipas===2?"Sempre 2 equipas, sejam quantos forem.":editNumEquipas===3?"Sempre 3 equipas (A, B e C).":`Automático: 2 equipas até ${sportConfig(editSportType).threeTeamsFrom-1} jogadores, 3 a partir de ${sportConfig(editSportType).threeTeamsFrom}.`}</p>
+            <div style={{display:"flex",gap:8,marginBottom:12}}>
+              {[{v:null,l:"Automático"},{v:2,l:"Sempre 2"},{v:3,l:"Sempre 3"}].map(({v,l})=>(
+                <button key={l} onClick={()=>{setEditNumEquipas(v);setEditedFormato(true);}} style={{flex:1,padding:"10px",borderRadius:10,border:`2px solid ${editNumEquipas===v?"#ffffff":"#262626"}`,background:editNumEquipas===v?"#262626":"#141414",color:editNumEquipas===v?"#ffffff":"#aab3a3",fontWeight:800,fontSize:13,cursor:"pointer"}}>{l}</button>
+              ))}
+            </div>
             <label className="field-label">🎲 Recolocação automática de equipas</label>
             <p style={{fontSize:11,color:"#aab3a3",marginBottom:8}}>Quando ligado, as equipas reorganizam-se sozinhas sempre que alguém confirma/cancela presença. Desliga se preferires ajustar as equipas só à mão.</p>
             <div style={{display:"flex",gap:8,marginBottom:12}}>
@@ -6453,8 +6464,9 @@ function AdminView({gameInfo,cdStr,confirmed,waiting,notYet,naoVao=[],guests,spo
             })}
             <button className={`btn-save ${editedFormato?"btn-save-active":""}`} disabled={!editedFormato} onClick={async()=>{
               if(groupId||currentUser?.group_id){
-                const{error}=await supabase.from("groups").update({max_players:editMaxPlayers||12,guest_release_minutes:Math.round(Math.min(1000,Math.max(0,Number(editGuestHours)||0))*60),sport_type:editSportType,auto_reassign_teams:editAutoReassign,team_config:editTeamConfig,aprovar_entradas:editFechado}).eq("id",groupId||currentUser.group_id);
+                const{error}=await supabase.from("groups").update({max_players:editMaxPlayers||12,guest_release_minutes:Math.round(Math.min(1000,Math.max(0,Number(editGuestHours)||0))*60),sport_type:editSportType,auto_reassign_teams:editAutoReassign,team_config:editTeamConfig,aprovar_entradas:editFechado,num_equipas:editNumEquipas}).eq("id",groupId||currentUser.group_id);
                 if(error){ showToast("Não foi possível guardar. Tenta outra vez.","err"); return; }
+                EQUIPAS_FIXAS=editNumEquipas;
                 // Subir o limite abre lugares: quem estava em espera passa a
                 // entrar (por ordem de chegada). Sem isto ficava preso na fila
                 // com vaga livre até alguém sair.

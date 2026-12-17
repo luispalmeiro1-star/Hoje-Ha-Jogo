@@ -5185,10 +5185,14 @@ function useApitoFinal(groupId){
       const jogo=h?.[0]; if(!jogo) return;
       const{data:att}=await supabase.from("game_attendance").select("player_id,player_name,team,game_date,gr").eq("group_id",groupId).eq("game_date",jogo.date);
       const ids=[...new Set((att||[]).map(a=>a.player_id))];
-      const{data:pls}=ids.length?await supabase.from("players").select("id,name,current_streak").in("id",ids):{data:[]};
+      const{data:pls}=ids.length?await supabase.from("players").select("id,name,current_streak,created_at").in("id",ids):{data:[]};
       const{data:todas}=ids.length?await supabase.from("game_attendance").select("player_id").eq("group_id",groupId).in("player_id",ids):{data:[]};
       const nJogos={}; (todas||[]).forEach(a=>{nJogos[a.player_id]=(nJogos[a.player_id]||0)+1;});
-      const estreias=(pls||[]).filter(p=>nJogos[p.id]===1).map(p=>p.name);
+      // Primeiro jogo registado: é estreia só se a conta é recente. Quem tem
+      // conta há mais de 30 dias e só agora aparece está a voltar ao pavilhão.
+      const recente=p=>!p.created_at||(new Date(jogo.date)-new Date(p.created_at))<30*864e5;
+      const estreias=(pls||[]).filter(p=>nJogos[p.id]===1&&recente(p)).map(p=>p.name);
+      const voltas=(pls||[]).filter(p=>nJogos[p.id]===1&&!recente(p)).map(p=>p.name);
       // Rei das vitórias da época (desde setembro) e quem regressou após faltar.
       let inicioEpoca=`${Number(jogo.date.slice(0,4))-(Number(jogo.date.slice(5,7))<8?1:0)}-08-01`;
       const{data:gEp}=await supabase.from("groups").select("epoca_inicio").eq("id",groupId).maybeSingle();
@@ -5208,7 +5212,7 @@ function useApitoFinal(groupId){
       if(!vivo) return;
       setD({aviso:jogo.aviso_titulo?{titulo:jogo.aviso_titulo,sub:jogo.aviso_sub||""}:null,pronto:!!jogo.mvp_finalized,sai:jogo.closed_at?new Date(new Date(jogo.closed_at).getTime()+12*3600e3+20*60e3):null,manchete:jogo.manchete||"",notas:jogo.notas_cronica||"",id:jogo.id,resultado:jogo.resultado||"",cronica:jogo.description||"",data:jogo.date,vencedor:jogo.winner_team,mvp:jogo.mvp_name,mvpEquipa:(att||[]).find(a=>a.player_name===jogo.mvp_name)?.team||null,jogadores:jogo.players_count,
         equipaA:[...(att||[]).filter(a=>a.team==="A").sort((x,y)=>(y.gr?1:0)-(x.gr?1:0)).map(a=>(a.gr?"🧤 ":"")+a.player_name),...(jogo.convidados||[]).filter(c=>c.equipa==="A").map(c=>c.nome)],equipaB:[...(att||[]).filter(a=>a.team==="B").sort((x,y)=>(y.gr?1:0)-(x.gr?1:0)).map(a=>(a.gr?"🧤 ":"")+a.player_name),...(jogo.convidados||[]).filter(c=>c.equipa==="B").map(c=>c.nome)],equipaC:[...(att||[]).filter(a=>a.team==="C").sort((x,y)=>(y.gr?1:0)-(x.gr?1:0)).map(a=>(a.gr?"🧤 ":"")+a.player_name),...(jogo.convidados||[]).filter(c=>c.equipa==="C").map(c=>c.nome)],
-        estreias,reiVitorias:maxV>=2&&reis.length<=3?{nomes:reis,n:maxV}:null,regresso:regressos[0]||null,
+        estreias,voltas,reiVitorias:maxV>=2&&reis.length<=3?{nomes:reis,n:maxV}:null,regresso:regressos[0]||null,
         proximo:gi?.date?`${formatDisplayDate(gi.date)}${gi.time?`, ${gi.time}`:""}`:null});
     })().catch(()=>{});
     return ()=>{ vivo=false; };
@@ -5277,7 +5281,7 @@ function desenharApito(d){
   y+=48+Math.max(d.equipaA.length,d.equipaB.length,1)*38+20; linha(y,1.5); y+=52;
   }
   x.textAlign="center";
-  const notas=[]; if(d.reiVitorias) notas.push(`🏆 Rei das vitórias: ${d.reiVitorias.nomes.join(", ")}, com ${d.reiVitorias.n} esta época`); if(d.regresso) notas.push(`🔙 ${d.regresso.nome} regressa ao pavilhão após ${d.regresso.faltou} jogos de ausência`); if(d.estreias.length) notas.push(`Estreia: ${d.estreias.join(", ")}`);
+  const notas=[]; if(d.reiVitorias) notas.push(`🏆 Rei das vitórias: ${d.reiVitorias.nomes.join(", ")}, com ${d.reiVitorias.n} esta época`); (d.voltas||[]).forEach(n=>notas.push(`🔙 ${n} regressa ao pavilhão`)); if(d.regresso) notas.push(`🔙 ${d.regresso.nome} regressa ao pavilhão após ${d.regresso.faltou} jogos de ausência`); if(d.estreias.length) notas.push(`Estreia: ${d.estreias.join(", ")}`);
   notas.forEach(n=>{quebrar(n,W-160,`italic 31px ${AP_BODY}`).forEach(l=>{x.fillText(l,W/2,y);y+=42;});y+=6;});
   if(d.aviso){y+=14;const bx=60,bw=W-120,bh=230;x.save();x.strokeStyle=APITO_TINTA;x.lineWidth=5;x.strokeRect(bx,y,bw,bh);x.lineWidth=1.5;x.strokeRect(bx+10,y+10,bw-20,bh-20);x.fillStyle=APITO_TINTA;x.font=`700 26px ${AP_BODY}`;x.fillText("· AVISO À EQUIPA ·",W/2,y+58);x.fillStyle=APITO_VERMELHO;x.font=`900 64px ${AP_HEAD}`;x.fillText(d.aviso.titulo.toUpperCase(),W/2,y+132,bw-60);x.fillStyle=APITO_TINTA;x.font=`italic 34px ${AP_BODY}`;x.fillText(d.aviso.sub,W/2,y+188,bw-60);x.restore();y+=bh+30;}
   const fim=Math.max(y+20,1230);
@@ -5388,8 +5392,9 @@ function ApitoFinal({groupId,isAdmin=false}){
             <div style={{fontSize:13,lineHeight:1.45}}>{ns.join(", ")||"—"}</div></div>
         ))}
       </div>
-      {(d.reiVitorias||d.regresso||d.estreias.length>0)&&<div style={{borderTop:regra,marginTop:8,paddingTop:6,fontSize:13,lineHeight:1.5,fontStyle:"italic",textAlign:"center"}}>
+      {(d.reiVitorias||d.regresso||d.estreias.length>0||d.voltas?.length>0)&&<div style={{borderTop:regra,marginTop:8,paddingTop:6,fontSize:13,lineHeight:1.5,fontStyle:"italic",textAlign:"center"}}>
         {d.reiVitorias&&<div>🏆 Rei das vitórias: <b>{d.reiVitorias.nomes.join(", ")}</b>, com {d.reiVitorias.n} esta época</div>}
+        {(d.voltas||[]).map(n=><div key={n}>🔙 <b>{n}</b> regressa ao pavilhão</div>)}
         {d.regresso&&<div>🔙 <b>{d.regresso.nome}</b> regressa ao pavilhão após {d.regresso.faltou} jogos de ausência</div>}
         {d.estreias.length>0&&<div>Estreia: <b>{d.estreias.join(", ")}</b></div>}
       </div>}

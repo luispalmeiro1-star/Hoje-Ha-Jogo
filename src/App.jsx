@@ -5181,7 +5181,7 @@ function useApitoFinal(groupId){
     if(!groupId||!APITO_GRUPOS.includes(Number(groupId))) return;
     let vivo=true;
     (async()=>{
-      const{data:h}=await supabase.from("game_history").select("id,date,winner_team,mvp_name,players_count,resultado,description,manchete,notas_cronica,mvp_finalized,closed_at,convidados,aviso_titulo,aviso_sub").eq("group_id",groupId).gt("players_count",0).order("date",{ascending:false}).limit(1);
+      const{data:h}=await supabase.from("game_history").select("id,date,winner_team,mvp_name,players_count,resultado,description,manchete,notas_cronica,mvp_finalized,closed_at,convidados,aviso_titulo,aviso_sub,foto_url").eq("group_id",groupId).gt("players_count",0).order("date",{ascending:false}).limit(1);
       const jogo=h?.[0]; if(!jogo) return;
       const{data:att}=await supabase.from("game_attendance").select("player_id,player_name,team,game_date,gr").eq("group_id",groupId).eq("game_date",jogo.date);
       const ids=[...new Set((att||[]).map(a=>a.player_id))];
@@ -5210,7 +5210,7 @@ function useApitoFinal(groupId){
       const regressos=(pls||[]).filter(p=>ult[p.id]).map(p=>({nome:p.name,faltou:iJogo-datas.indexOf(ult[p.id])-1})).filter(x=>x.faltou>=2).sort((a,b)=>b.faltou-a.faltou);
       const{data:gi}=await supabase.from("game_info").select("date,time").eq("group_id",groupId).maybeSingle();
       if(!vivo) return;
-      setD({aviso:jogo.aviso_titulo?{titulo:jogo.aviso_titulo,sub:jogo.aviso_sub||""}:null,pronto:!!jogo.mvp_finalized,sai:jogo.closed_at?new Date(new Date(jogo.closed_at).getTime()+12*3600e3+20*60e3):null,manchete:jogo.manchete||"",notas:jogo.notas_cronica||"",id:jogo.id,resultado:jogo.resultado||"",cronica:jogo.description||"",data:jogo.date,vencedor:jogo.winner_team,mvp:jogo.mvp_name,mvpEquipa:(att||[]).find(a=>a.player_name===jogo.mvp_name)?.team||null,jogadores:jogo.players_count,
+      setD({foto:jogo.foto_url||null,aviso:jogo.aviso_titulo?{titulo:jogo.aviso_titulo,sub:jogo.aviso_sub||""}:null,pronto:!!jogo.mvp_finalized,sai:jogo.closed_at?new Date(new Date(jogo.closed_at).getTime()+12*3600e3+20*60e3):null,manchete:jogo.manchete||"",notas:jogo.notas_cronica||"",id:jogo.id,resultado:jogo.resultado||"",cronica:jogo.description||"",data:jogo.date,vencedor:jogo.winner_team,mvp:jogo.mvp_name,mvpEquipa:(att||[]).find(a=>a.player_name===jogo.mvp_name)?.team||null,jogadores:jogo.players_count,
         equipaA:[...(att||[]).filter(a=>a.team==="A").sort((x,y)=>(y.gr?1:0)-(x.gr?1:0)).map(a=>(a.gr?"🧤 ":"")+a.player_name),...(jogo.convidados||[]).filter(c=>c.equipa==="A").map(c=>c.nome)],equipaB:[...(att||[]).filter(a=>a.team==="B").sort((x,y)=>(y.gr?1:0)-(x.gr?1:0)).map(a=>(a.gr?"🧤 ":"")+a.player_name),...(jogo.convidados||[]).filter(c=>c.equipa==="B").map(c=>c.nome)],equipaC:[...(att||[]).filter(a=>a.team==="C").sort((x,y)=>(y.gr?1:0)-(x.gr?1:0)).map(a=>(a.gr?"🧤 ":"")+a.player_name),...(jogo.convidados||[]).filter(c=>c.equipa==="C").map(c=>c.nome)],
         estreias,voltas,reiVitorias:maxV>=2&&reis.length<=3?{nomes:reis,n:maxV}:null,regresso:regressos[0]||null,
         proximo:gi?.date?`${formatDisplayDate(gi.date)}${gi.time?`, ${gi.time}`:""}`:null});
@@ -5231,13 +5231,14 @@ const APITO_PERGUNTAS=[
   {k:"outros",q:"Regressos, estreias ou outra nota?",ph:"Ex: regresso do Barrinha com golos"},
 ];
 const apitoNotas=(rs)=>APITO_PERGUNTAS.filter(p=>(rs[p.k]||"").trim()).map(p=>`${p.q} ${rs[p.k].trim()}`).join("\n");
+const carregarFotoApito=url=>new Promise(res=>{ if(!url) return res(null); const i=new Image(); i.crossOrigin="anonymous"; i.onload=()=>res(i); i.onerror=()=>res(null); i.src=url; });
 function desenharApito(d){
-  const W=1080,c=document.createElement("canvas"); c.width=W;c.height=2800;
+  const W=1080,c=document.createElement("canvas"); c.width=W;c.height=3800;
   const x=c.getContext("2d"); const {titulo,sub}=manchetesApito(d);
   // papel envelhecido: fundo, manchas e grão
-  x.fillStyle=APITO_PAPEL; x.fillRect(0,0,W,2800);
+  x.fillStyle=APITO_PAPEL; x.fillRect(0,0,W,3800);
   const g=x.createRadialGradient(W/2,900,200,W/2,900,1100); g.addColorStop(0,"rgba(255,250,235,.35)"); g.addColorStop(1,"rgba(120,85,40,.28)");
-  x.fillStyle=g; x.fillRect(0,0,W,2800);
+  x.fillStyle=g; x.fillRect(0,0,W,3800);
   for(let i=0;i<9000;i++){ x.fillStyle=`rgba(80,55,25,${Math.random()*0.06})`; x.fillRect(Math.random()*W,Math.random()*2800,1.5,1.5); }
   const T=APITO_TINTA; const linha=(y,w=2)=>{x.fillStyle=T;x.fillRect(60,y,W-120,w);};
   const dupla=y=>{linha(y,5);linha(y+10,1.5);};
@@ -5256,6 +5257,11 @@ function desenharApito(d){
   else if(d.resultado){ x.font=`700 64px ${AP_BODY}`; x.fillText(`Equipa A  ${d.resultado.replace("-"," – ")}  Equipa B`,W/2,y+20); y+=90; }
   quebrar(sub,W-200,`italic 36px ${AP_BODY}`).forEach(l=>{x.fillText(l,W/2,y);y+=46;});
   y+=14; dupla(y); y+=60;
+  // Foto do jogo (carregada antes, em d.fotoImg), em tons envelhecidos.
+  if(d.fotoImg){ const fw=W-160, fh=Math.round(fw*d.fotoImg.naturalHeight/d.fotoImg.naturalWidth); y-=20;
+    x.save(); x.filter="sepia(0.6) contrast(1.05) saturate(0.75) brightness(0.97)"; x.drawImage(d.fotoImg,80,y,fw,fh); x.restore();
+    x.strokeStyle=APITO_TINTA; x.lineWidth=2; x.strokeRect(80,y,fw,fh); y+=fh+40;
+    x.textAlign="center"; x.font=`italic 27px ${AP_BODY}`; x.fillText(`As equipas no final do jogo de ${formatDisplayDate(d.data).replace(/^[^,]*, /,"")}`,W/2,y); y+=60; }
   if(d.cronica){
     x.textAlign="left"; const ls=quebrar(d.cronica,W-160,`31px ${AP_BODY}`);
     // capitular
@@ -5323,7 +5329,7 @@ function ApitoFinal({groupId,isAdmin=false}){
   const [d,recarregar]=useApitoFinal(groupId);
   const [aGerar,setAGerar]=useState(false);
   const [editar,setEditar]=useState(false);
-  const [res,setRes]=useState(""); const [notas,setNotas]=useState(""); const [avT,setAvT]=useState(""); const [pts,setPts]=useState(""); const [rs,setRs]=useState({}); const [prev,setPrev]=useState(null); const [man,setMan]=useState(""); const [aRedigir,setARedigir]=useState(false); const [avS,setAvS]=useState("");
+  const [res,setRes]=useState(""); const [notas,setNotas]=useState(""); const [avT,setAvT]=useState(""); const [pts,setPts]=useState(""); const [rs,setRs]=useState({}); const [prev,setPrev]=useState(null); const [aFoto,setAFoto]=useState(false); const [man,setMan]=useState(""); const [aRedigir,setARedigir]=useState(false); const [avS,setAvS]=useState("");
   const [aEscrever,setAEscrever]=useState(false); const [erro,setErro]=useState("");
   useEffect(()=>{ if(d?.pronto&&d?.id){ try{ localStorage.setItem(apitoChave(groupId),String(d.id)); }catch{} } },[d?.pronto,d?.id,groupId]);
   if(!d) return null;
@@ -5358,13 +5364,15 @@ function ApitoFinal({groupId,isAdmin=false}){
   const preVer=async()=>{
     await Promise.all(["128px 'UnifrakturMaguntia'","900 96px 'Playfair Display'","31px 'Old Standard TT'","italic 31px 'Old Standard TT'","700 31px 'Old Standard TT'"].map(f=>document.fonts?.load?.(f).catch(()=>{})));
     const dv={...d,manchete:man.trim()||null,cronica:notas.trim(),resultado:res.trim(),aviso:avT.trim()?{titulo:avT.trim(),sub:avS.trim()}:null};
+    dv.fotoImg=await carregarFotoApito(dv.foto);
     setPrev(desenharApito(dv).toDataURL("image/png"));
   };
   const partilhar=async()=>{
     setAGerar(true);
     try{
       await Promise.all(["128px 'UnifrakturMaguntia'","900 96px 'Playfair Display'","31px 'Old Standard TT'","italic 31px 'Old Standard TT'","700 31px 'Old Standard TT'"].map(f=>document.fonts?.load?.(f).catch(()=>{})));
-      const blob=await new Promise(r=>desenharApito(d).toBlob(r,"image/png"));
+      const fotoImg=await carregarFotoApito(d.foto);
+      const blob=await new Promise(r=>desenharApito({...d,fotoImg}).toBlob(r,"image/png"));
       const f=new File([blob],`apito-final-${d.data}.png`,{type:"image/png"});
       if(navigator.canShare?.({files:[f]})) await navigator.share({files:[f],text:`📰 O Apito Final — ${titulo}`}).catch(()=>{});
       else{ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=f.name; a.click(); }
@@ -5384,6 +5392,7 @@ function ApitoFinal({groupId,isAdmin=false}){
         :d.resultado&&<div style={{fontWeight:700,fontSize:22,textAlign:"center"}}>Equipa A {d.resultado.replace("-"," – ")} Equipa B</div>}
       <div style={{fontStyle:"italic",fontSize:15,textAlign:"center",margin:"6px 0 10px"}}>{sub}</div>
       <div style={dupla}/>
+      {d.foto&&<figure style={{margin:"10px 0 4px"}}><img src={d.foto} alt="As equipas no final do jogo" style={{width:"100%",display:"block",border:`1px solid ${T}`,filter:"sepia(0.6) contrast(1.05) saturate(0.75)"}}/><figcaption style={{fontStyle:"italic",fontSize:12,textAlign:"center",marginTop:4}}>As equipas no final do jogo</figcaption></figure>}
       {d.cronica&&<p style={{fontSize:14.5,lineHeight:1.55,margin:"10px 0",textAlign:"justify",hyphens:"auto"}}>
         <span style={{float:"left",fontFamily:AP_HEAD,fontWeight:900,fontSize:46,lineHeight:.85,margin:"4px 6px 0 0"}}>{d.cronica[0]}</span>{d.cronica.slice(1)}</p>}
       <div style={{display:"grid",gridTemplateColumns:d.equipaC?.length?"1fr 1fr 1fr":"1fr 1fr",borderTop:regra,paddingTop:8,clear:"both"}}>
@@ -5410,6 +5419,29 @@ function ApitoFinal({groupId,isAdmin=false}){
         <button onClick={redigir} disabled={aRedigir} style={{...btn,border:`1px solid ${T}`,background:"transparent",color:T}}>{aRedigir?"A redigir...":"✨ Redigir manchete e crónica"}</button>
         <input value={man} onChange={e=>setMan(e.target.value)} placeholder="Manchete (vazio = automática)" style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY,fontWeight:700}}/>
         <textarea value={notas} onChange={e=>setNotas(e.target.value)} rows={7} placeholder="A crónica do jogo..." style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY}}/>
+        <label style={{...btn,display:"block",textAlign:"center",border:`1px solid ${T}`,background:"transparent",color:T}}>
+          {aFoto?"A carregar a foto...":d.foto?"📷 Trocar a foto do jogo":"📷 Foto do jogo (opcional)"}
+          <input type="file" accept="image/*" style={{display:"none"}} disabled={aFoto} onChange={async e=>{
+            const f=e.target.files?.[0]; e.target.value=""; if(!f) return;
+            setAFoto(true); setErro("");
+            try{
+              // Reduz para 1600px de largura antes de enviar: as fotos do telemóvel são enormes.
+              const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=URL.createObjectURL(f);});
+              const k=Math.min(1,1600/img.naturalWidth), cv=document.createElement("canvas"); cv.width=Math.round(img.naturalWidth*k); cv.height=Math.round(img.naturalHeight*k);
+              cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
+              const blob=await new Promise(r=>cv.toBlob(r,"image/jpeg",0.85));
+              const caminho=`${groupId}/${d.data}-${Date.now()}.jpg`;
+              const{error:eUp}=await supabase.storage.from("apito").upload(caminho,blob,{contentType:"image/jpeg"});
+              if(eUp) throw eUp;
+              const url=supabase.storage.from("apito").getPublicUrl(caminho).data.publicUrl;
+              const{error:eG}=await supabase.from("game_history").update({foto_url:url}).eq("id",d.id);
+              if(eG) throw eG;
+              recarregar();
+            }catch(_){ setErro("Não foi possível carregar a foto. Tenta outra vez."); }
+            finally{ setAFoto(false); }
+          }}/>
+        </label>
+        {d.foto&&<button onClick={async()=>{ await supabase.from("game_history").update({foto_url:null}).eq("id",d.id); recarregar(); }} style={{background:"none",border:"none",color:T,fontSize:12,textDecoration:"underline",cursor:"pointer"}}>Tirar a foto</button>}
         <input value={avT} onChange={e=>setAvT(e.target.value)} placeholder="Aviso em destaque (opcional, ex: Jantar final de época)" style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY}}/>
         {avT.trim()&&<input value={avS} onChange={e=>setAvS(e.target.value)} placeholder="Quando e onde (ex: Sexta, 20h)" style={{padding:9,border:`1px solid ${T}`,background:"#fbf6e8",color:T,fontSize:14,fontFamily:AP_BODY}}/>}
         {erro&&<div style={{color:APITO_VERMELHO,fontSize:13}}>{erro}</div>}

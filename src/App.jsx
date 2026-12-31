@@ -4664,12 +4664,13 @@ function StatsView({tabInicial="pessoal",members=[],history=[],debts=[],mvpVotes
 // ── VITÓRIAS ─────────────────────────────────────────────────────────────────
 function computeWins(attendance=[],history=[]){
   const winner={};
-  history.forEach(h=>{ if(h.winner_team) winner[h.date]=h.winner_team; });
+  const todos=new Set();
+  history.forEach(h=>{ if(h.winner_team) winner[h.date]=h.winner_team; if(h.vitoria_todos) todos.add(h.date); });
   const map={};
   attendance.forEach(a=>{
     if(!a.team||a.team==="SUB"||!winner[a.game_date]) return;
     const r=map[a.player_id]||(map[a.player_id]={player_id:a.player_id,name:a.player_name,played:0,wins:0});
-    r.played++; if(a.team===winner[a.game_date]) r.wins++;
+    r.played++; if(a.team===winner[a.game_date]||todos.has(a.game_date)) r.wins++;
   });
   return Object.values(map).sort((a,b)=>b.wins-a.wins||(b.wins/b.played)-(a.wins/a.played));
 }
@@ -5202,11 +5203,11 @@ function useApitoFinal(groupId){
       let inicioEpoca=`${Number(jogo.date.slice(0,4))-(Number(jogo.date.slice(5,7))<8?1:0)}-08-01`;
       const{data:gEp}=await supabase.from("groups").select("epoca_inicio").eq("id",groupId).maybeSingle();
       if(gEp?.epoca_inicio&&gEp.epoca_inicio<jogo.date&&gEp.epoca_inicio>=inicioEpoca) inicioEpoca=gEp.epoca_inicio+"~";
-      const{data:hist}=await supabase.from("game_history").select("date,winner_team").eq("group_id",groupId).gt("players_count",0).lte("date",jogo.date).order("date");
+      const{data:hist}=await supabase.from("game_history").select("date,winner_team,vitoria_todos").eq("group_id",groupId).gt("players_count",0).lte("date",jogo.date).order("date");
       const datas=(hist||[]).map(x=>x.date);
       const venc=Object.fromEntries((hist||[]).filter(x=>x.date>=inicioEpoca).map(x=>[x.date,x.winner_team]));
       const{data:epoca}=await supabase.from("game_attendance").select("player_name,team,game_date").eq("group_id",groupId).gte("game_date",inicioEpoca).lte("game_date",jogo.date);
-      const vit={}; (epoca||[]).forEach(a=>{ if(a.team&&venc[a.game_date]===a.team) vit[a.player_name]=(vit[a.player_name]||0)+1; });
+      const todosV=new Set((hist||[]).filter(x=>x.vitoria_todos).map(x=>x.date)); const vit={}; (epoca||[]).forEach(a=>{ if(a.team&&a.team!=="SUB"&&(venc[a.game_date]===a.team||todosV.has(a.game_date))) vit[a.player_name]=(vit[a.player_name]||0)+1; });
       const maxV=Math.max(0,...Object.values(vit));
       const reis=Object.keys(vit).filter(n=>vit[n]===maxV);
       const{data:antes}=ids.length?await supabase.from("game_attendance").select("player_id,game_date").eq("group_id",groupId).in("player_id",ids).lt("game_date",jogo.date):{data:[]};

@@ -5175,6 +5175,20 @@ function manchetesApito(d){
     : "A votação para o MVP ainda está aberta";
   return {titulo:d.manchete||titulo,sub};
 }
+// Contagem decrescente até o jornal sair (fecho da votação do MVP + 20 min).
+function ContagemApito({alvo,pequeno=false}){
+  const [agora,setAgora]=useState(Date.now());
+  useEffect(()=>{ const t=setInterval(()=>setAgora(Date.now()),1000); return ()=>clearInterval(t); },[]);
+  const falta=Math.max(0,new Date(alvo).getTime()-agora);
+  const h=Math.floor(falta/3600e3), m=Math.floor(falta%3600e3/60e3), s=Math.floor(falta%60e3/1e3);
+  const dd=n=>String(n).padStart(2,"0");
+  const txt=falta===0?"A sair da tipografia…":`${h>0?h+"h ":""}${dd(m)}m ${dd(s)}s`;
+  if(pequeno) return <div style={{fontSize:12,color:"#d4af37",marginBottom:6,fontVariantNumeric:"tabular-nums"}}>⏳ Sai para todos daqui a {txt}</div>;
+  return <div style={{marginTop:14}}>
+    <div style={{fontSize:11,letterSpacing:".15em",textTransform:"uppercase"}}>{falta===0?"":"Sai daqui a"}</div>
+    <div style={{fontFamily:AP_BODY,fontWeight:700,fontSize:34,fontVariantNumeric:"tabular-nums",marginTop:2}}>{txt}</div>
+  </div>;
+}
 function useApitoFinal(groupId){
   const [d,setD]=useState(null);
   const [versao,setVersao]=useState(0);
@@ -5345,6 +5359,7 @@ function ApitoFinal({groupId,isAdmin=false}){
     <div style={{background:APITO_PAPEL,color:APITO_TINTA,padding:"22px 16px",textAlign:"center",fontFamily:AP_BODY,marginBottom:14}}>
       <div style={{fontFamily:AP_MAST,fontSize:36}}>O Apito Final</div>
       <div style={{fontStyle:"italic",fontSize:14,marginTop:8}}>A edição desta semana está na tipografia.<br/>Sai {d.sai?`às ${d.sai.toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"})} de ${d.sai.toLocaleDateString("pt-PT",{weekday:"long"})}`:"em breve"}, quando fechar a votação do MVP.</div>
+      {d.sai&&<ContagemApito alvo={d.sai}/>}
     </div>
   );
   const {titulo,sub}=manchetesApito(d);
@@ -5388,6 +5403,7 @@ function ApitoFinal({groupId,isAdmin=false}){
   const btn={width:"100%",padding:"10px",borderRadius:2,fontFamily:AP_BODY,fontWeight:700,fontSize:14,cursor:"pointer"};
   return (
     <>{!d.pronto&&<div style={{fontSize:12,color:"#d4af37",marginBottom:6}}>👀 Só tu vês esta pré-visualização. O jornal sai para todos quando fechar a votação do MVP.</div>}
+      {!d.pronto&&d.sai&&<ContagemApito alvo={d.sai} pequeno/>}
     <div style={{background:`radial-gradient(ellipse at 50% 35%, #f6edd4 0%, ${APITO_PAPEL} 55%, #d9c79c 100%)`,color:T,padding:"12px 14px 14px",marginBottom:14,boxShadow:"0 6px 20px rgba(0,0,0,.5)",fontFamily:AP_BODY}}>
       <div style={{fontSize:9,textAlign:"center",letterSpacing:1.5,borderBottom:regra,paddingBottom:4}}>FUNDADO NO PAVILHÃO · EDIÇÃO SEMANAL</div>
       <div style={{fontFamily:AP_MAST,fontSize:46,lineHeight:1.15,textAlign:"center",margin:"4px 0"}}>O Apito Final</div>

@@ -5191,7 +5191,12 @@ function useApitoFinal(groupId){
       // Primeiro jogo registado: é estreia só se a conta é recente. Quem tem
       // conta há mais de 30 dias e só agora aparece está a voltar ao pavilhão.
       const recente=p=>!p.created_at||(new Date(jogo.date)-new Date(p.created_at))<30*864e5;
-      const estreias=(pls||[]).filter(p=>nJogos[p.id]===1&&recente(p)).map(p=>p.name);
+      const estreiasMembros=(pls||[]).filter(p=>nJogos[p.id]===1&&recente(p)).map(p=>p.name);
+      // Convidados não têm presenças registadas: é estreia se o nome nunca
+      // apareceu nos convidados de um jogo anterior do grupo.
+      const{data:antesConv}=await supabase.from("game_history").select("convidados").eq("group_id",groupId).lt("date",jogo.date);
+      const jaVieram=new Set((antesConv||[]).flatMap(x=>(x.convidados||[]).map(c=>String(c.nome||"").trim().toLowerCase())));
+      const estreias=[...estreiasMembros,...(jogo.convidados||[]).map(c=>c.nome).filter(n=>n&&!jaVieram.has(String(n).trim().toLowerCase()))];
       const voltas=(pls||[]).filter(p=>nJogos[p.id]===1&&!recente(p)).map(p=>p.name);
       // Rei das vitórias da época (desde setembro) e quem regressou após faltar.
       let inicioEpoca=`${Number(jogo.date.slice(0,4))-(Number(jogo.date.slice(5,7))<8?1:0)}-08-01`;

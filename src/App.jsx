@@ -5662,6 +5662,22 @@ function ProfileView({player,onUpdateProfile,onBack,onLogout,onSwitchAccount,onM
 }
 
 // ── PLAYER VIEW ──────────────────────────────────────────────────────────────
+// Convidados que o próprio jogador trouxe: sempre à vista, logo abaixo do
+// botão de presença, com um botão "Tirar" com texto (antes era um caixote
+// pequeno escondido no fundo de um cartão fechado e ninguém o encontrava).
+function OsMeusConvidados({guests,onRemove}) {
+  const estado=g=>g.status==="in"?"dentro":g.status==="wait"?"em espera":"convidado";
+  return <div style={{background:"#141414",border:"1px dashed #3a3f2e",borderRadius:12,padding:"10px 12px",marginBottom:14}}>
+    <div style={{fontSize:11,fontWeight:800,letterSpacing:".06em",color:"#aab3a3",marginBottom:4}}>👤 {guests.length===1?"O TEU CONVIDADO":"OS TEUS CONVIDADOS"}</div>
+    {guests.map(g=><div key={g.id} style={{display:"flex",alignItems:"center",gap:8,padding:"6px 0"}}>
+      <div className="av-guest">{g.name[0]}</div>
+      <span className="guest-row-name">{g.name}</span>
+      <span className="tag-guest">{estado(g)}</span>
+      <button onClick={async()=>{ if(await askConfirm(`Tirar ${g.name} do jogo?`,{danger:true,confirmLabel:"Tirar"})) onRemove(g.id); }} aria-label={`Tirar ${g.name}`} style={{background:"rgba(239,68,68,0.15)",border:"1px solid rgba(239,68,68,0.35)",borderRadius:8,padding:"7px 12px",color:"#f87171",fontSize:12,fontWeight:800,cursor:"pointer",display:"flex",alignItems:"center",gap:5,flexShrink:0}}><Icon name="trash" size={13}/> Tirar</button>
+    </div>)}
+  </div>;
+}
+
 function PlayerView({gameInfo,cdStr,confirmed,waiting,notYet,naoVao=[],guests,spotsLeft,players,members,debts,messages,mvpVotes,history,piggybank,attendance,lastClosedGame,viewingDate,setViewingDate,historyGame,isViewingHistory,effectiveDate,effectiveCost=3,maxPlayers=12,sportType="futsal",player,onToggle,onAddGuest,onRemoveGuest,onUpdateProfile,onVoteMvp,onRemoveMvpVote,onSendMessage,onUpdatePosition,onLogout,setView,view,mbwayNumber="",isTreasurer=false,treasurerName="",showToast=()=>{},teamConfig={}}) {
   const cfg=sportConfig(sportType);
   const isIn=player.status==="in",isWait=player.status==="wait",isNao=player.status==="nao_vou";
@@ -5725,6 +5741,7 @@ function PlayerView({gameInfo,cdStr,confirmed,waiting,notYet,naoVao=[],guests,sp
             cobrá-lo já no valor do MBWay estava a inflar o que a pessoa via
             para pagar. */}
         {isIn&&!player.paid&&mbwayNumber&&<MBWayButton number={mbwayNumber} amount={eur(effectiveCost*(1+guests.filter(g=>g.invited_by_id===player.id&&g.status==="in"&&!g.paid).length))} treasurerName={treasurerName}/>}
+        {myGuests.length>0&&<OsMeusConvidados guests={myGuests} onRemove={onRemoveGuest}/>}
         {isTreasurer&&<TreasurerPanel confirmed={confirmed} players={players} gameInfo={gameInfo} debts={debts} piggybank={piggybank} effectiveCost={effectiveCost} groupId={gameInfo.group_id} showToast={showToast} setView={setView} player={player}/>}
         {/* Abaixo do botão de confirmar presença de propósito: o aviso é
             importante, mas não ao ponto de empurrar para fora do ecrã aquilo a
@@ -5803,7 +5820,7 @@ function PlayerView({gameInfo,cdStr,confirmed,waiting,notYet,naoVao=[],guests,sp
                 })}
               </div>
             </div>
-            {myGuests.map(g=><div key={g.id} className="guest-row"><div className="av-guest">{g.name[0]}</div><span className="guest-row-name">{g.name}</span><span className="tag-guest">convidado</span><button className="icon-danger" onClick={()=>onRemoveGuest(g.id)}><Icon name="trash" size={12}/></button></div>)}
+            
           </>
         </ExpandableCard>
         <div style={{height:70}}/>
